@@ -174,10 +174,15 @@ const GAMES = [
     tags: ['CPU 3段階', '2人対戦', 'オンライン対戦', '最強の殿堂'],
     en: { title: 'Kyōkyū', desc: 'Kyōen in 3D: a 6×6×6 lattice where five on one sphere (or plane) can be called out. Beware of four on one circle, too.',
       tags: ['CPU: 3 levels', '2 players', 'Online play', 'Hall of fame'] } },
-  { group: 'original', title: '6（ロク）', url: '/six/', img: './img/six.jpg', art: 'six',
-    desc: '数字のマスのあいだに線を引き、同じ数字だけの領域を囲んで取るオリジナルの陣取りゲーム。',
+  { group: 'original', title: '6（ロク）', url: '/six/', isNew: true, img: './img/six.jpg', art: 'six', record: 'six',
+    desc: '数字のマスのあいだに線を引き、同じ数字だけの区画を囲んで取るオリジナルの陣取りゲーム。盤は毎回変わり、マスを+1して数字をそろえることもできる。',
     tags: ['CPU 3段階', 'オンライン対戦', '最強の殿堂'],
-    en: { title: '6 (Roku)', desc: 'An original territory game: draw lines between numbered cells and capture every region whose numbers all match.',
+    en: { title: '6 (Roku)', desc: 'An original territory game: draw lines between numbered cells and capture every region whose numbers all match. A new board every game, and you may raise a cell by 1 to make numbers match.',
+      tags: ['CPU: 3 levels', 'Online play', 'Hall of fame'] } },
+  { group: 'original', title: 'トーラス6', url: './six-torus/', isNew: true, img: './img/six-torus.jpg', art: 'six', record: 'six-torus',
+    desc: '6の盤の上下・左右をつなげたドーナツ版。外枠がないので、最初は盤全体が1つの区画。',
+    tags: ['CPU 3段階', 'オンライン対戦', '最強の殿堂'],
+    en: { title: 'Torus 6', desc: '6 on a donut: the board wraps top to bottom and side to side. With no outer border, the whole board starts as one region.',
       tags: ['CPU: 3 levels', 'Online play', 'Hall of fame'] } },
 ];
 

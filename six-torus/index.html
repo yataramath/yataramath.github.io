@@ -1,0 +1,1378 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script src="/config.js"></script>
+<style>:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>トーラス6</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&family=Zen+Kaku+Gothic+New:wght@400;500;700;900&display=swap">
+<style>
+/* Layout: graph-paper sheet with the board on the left, score/controls column on the right; stacks on phones. Focus mode pins the board full-screen. */
+:root {
+  --paper: #f2f3ee;
+  --sheet: #fbfbf7;
+  --grid: #e0e3dc;
+  --ink: #232726;
+  --ink-soft: #6a706d;
+  --dash: #3f9a5c;
+  --tile-white: #fdfdfa;
+  --tile-black: #1d1f1f;
+  --tile-black-num: #f6f6f0;
+  --tile-white-num: #232726;
+  --you: #2f5fb3;
+  --you-tint: #d9e3f5;
+  --ai: #c0532b;
+  --ai-tint: #f5ddd2;
+  --pending: #d3a21a;
+  --tile-up: #fbf1d3;
+  --line: #d2d6cf;
+  --font-hand: "Klee One", "Hiragino Maru Gothic ProN", "Yu Gothic", sans-serif;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #191c1b; --sheet: #212524; --grid: #2b302e; --ink: #e9ece7; --ink-soft: #9aa29e; --dash: #5cc07d;
+  --tile-white: #e9e9e2; --tile-black: #0b0c0c; --tile-black-num: #f2f2ea;
+  --you: #82a9f0; --you-tint: #c9d8f3; --ai: #f08c64; --ai-tint: #f3d5c8; --pending: #e8b93a; --line: #3a403e; --tile-up: #efe2b8; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --paper: #191c1b; --sheet: #212524; --grid: #2b302e; --ink: #e9ece7; --ink-soft: #9aa29e; --dash: #5cc07d;
+  --tile-white: #e9e9e2; --tile-black: #0b0c0c; --tile-black-num: #f2f2ea;
+  --you: #82a9f0; --you-tint: #c9d8f3; --ai: #f08c64; --ai-tint: #f3d5c8; --pending: #e8b93a; --line: #3a403e; --tile-up: #efe2b8; color-scheme: dark; }
+
+html, body { min-height: 100%; }
+body { background: var(--paper); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.6; padding: 24px 16px 40px; }
+.wrap { max-width: 1000px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 310px; gap: 28px; align-items: start; }
+@media (max-width: 780px) { .wrap { grid-template-columns: minmax(0, 1fr); gap: 18px; } }
+
+header { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.logo { width: 52px; height: 52px; background: #111; color: #fafaf5; display: grid; place-items: center; font-family: var(--font-hand); font-weight: 600; font-size: 40px; line-height: 1; border-radius: 6px; flex: none; }
+header .t { display: flex; flex-direction: column; min-width: 0; }
+header .t { flex: 1; }
+.modes { display: inline-flex; border: 1.5px solid var(--ink); border-radius: 8px; overflow: hidden; flex: none; }
+.modes button { border: none; border-radius: 0; padding: 8px 14px; font-weight: 500; background: var(--sheet); color: var(--ink); }
+.modes button + button { border-left: 1.5px solid var(--ink); }
+.modes button[aria-pressed="true"] { background: var(--ink); color: var(--sheet); font-weight: 700; }
+h1 { font-family: var(--font-body); font-weight: 900; font-size: 20px; margin: 0; letter-spacing: .04em; }
+.sub { color: var(--ink-soft); font-size: 13px; margin: 0; }
+
+.sheet { position: relative; background: var(--sheet);
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 22px 22px; border: 1px solid var(--line); border-radius: 6px; padding: clamp(10px, 3vw, 26px); min-width: 0; }
+svg#board { display: block; width: 100%; max-width: 580px; margin: 0 auto; height: auto; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.tile { stroke: none; transition: fill .25s ease; }
+.tile.w { fill: var(--tile-white); } .tile.b { fill: var(--tile-black); } .tile.up { fill: var(--tile-up); }
+.ghosts { opacity: .42; pointer-events: none; }
+.seam { fill: none; stroke: var(--ink-soft); stroke-width: 1.5; stroke-dasharray: 3 6; pointer-events: none; }
+@media (max-width: 560px) { header .t { flex: 1 1 calc(100% - 70px); } header .modes { margin-left: 66px; } }
+.upmark { font-family: var(--font-hand); font-size: 17px; font-weight: 600; text-anchor: start; pointer-events: none; fill: #b8860b; }
+.tint { fill: transparent; pointer-events: none; transition: fill .3s; }
+.tint.you { fill: var(--you-tint); } .tint.ai { fill: var(--ai-tint); }
+.ring { fill: none; stroke: transparent; stroke-width: 6; pointer-events: none; }
+.ring.you { stroke: var(--you); } .ring.ai { stroke: var(--ai); }
+.ring.pending { stroke: var(--pending); stroke-dasharray: 10 7; }
+.num { font-family: var(--font-hand); font-weight: 600; font-size: 58px; text-anchor: middle; dominant-baseline: central; pointer-events: none; transition: fill .25s; }
+.num.w { fill: var(--tile-white-num); } .num.b { fill: var(--tile-black-num); }
+.owner { font-family: var(--font-body); font-size: 14px; font-weight: 700; text-anchor: end; pointer-events: none; }
+.owner.you { fill: var(--you); } .owner.ai { fill: var(--ai); }
+.flipmark { font-family: var(--font-body); font-size: 14px; font-weight: 700; text-anchor: start; pointer-events: none; fill: var(--pending); }
+.cellhit { fill: transparent; cursor: pointer; }
+.cellhit:focus { outline: none; }
+.cellhit:focus-visible { stroke: var(--pending); stroke-width: 3; }
+.frame { fill: none; stroke: var(--ink); stroke-width: 5; stroke-linejoin: round; pointer-events: none; }
+.edge { stroke: var(--dash); stroke-width: 3.2; stroke-dasharray: 9 11; stroke-linecap: round; pointer-events: none; }
+.edge.dead { stroke: transparent; }
+.edge.drawn { stroke-dasharray: none; stroke-width: 6; }
+.edge.drawn.you { stroke: var(--you); } .edge.drawn.ai { stroke: var(--ai); }
+.edge.last { stroke-width: 9; animation: pop .5s ease, glow 1.6s ease-in-out .5s infinite; }
+.edge.last.you { filter: drop-shadow(0 0 10px var(--you)) drop-shadow(0 0 4px var(--you)); }
+.edge.last.ai { filter: drop-shadow(0 0 10px var(--ai)) drop-shadow(0 0 4px var(--ai)); }
+@keyframes pop { from { stroke-width: 18; } to { stroke-width: 9; } }
+@keyframes glow { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+.halo { fill: none; stroke: transparent; stroke-width: 5; pointer-events: none; }
+.halo.you { stroke: var(--you); filter: drop-shadow(0 0 7px var(--you)); animation: glow 1.6s ease-in-out infinite; }
+.halo.ai { stroke: var(--ai); filter: drop-shadow(0 0 7px var(--ai)); animation: glow 1.6s ease-in-out infinite; }
+.tint.flash { animation: flash .9s ease-out; }
+@keyframes flash { 0% { fill: var(--pending); } 100% { } }
+.hit { pointer-events: stroke; stroke: transparent; stroke-width: 30; stroke-linecap: round; cursor: pointer; }
+.hit:hover + .edge, .hit:focus-visible + .edge { stroke: var(--ink-soft); stroke-dasharray: none; stroke-width: 5; }
+.hit:focus { outline: none; }
+.dot { fill: var(--ink); pointer-events: none; }
+.board-off .hit, .board-off .cellhit { pointer-events: none; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .edge.last, .halo.you, .halo.ai, .tint.flash { animation: none; } .tile, .tint, .num { transition: none; } }
+
+aside { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.scores { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.score { border: 1.5px solid var(--line); border-radius: 8px; padding: 9px 12px; background: var(--sheet); }
+.score.turn { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
+.score.you { color: var(--you); } .score.ai { color: var(--ai); }
+.score .who { font-size: 12px; font-weight: 700; letter-spacing: .08em; }
+.score .pts { font-family: var(--font-hand); font-size: 40px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.score .pts small { font-size: 14px; color: var(--ink-soft); font-family: var(--font-body); font-weight: 400; margin-left: 4px; }
+.status { font-size: 15px; min-height: 3.2em; }
+.status b { font-weight: 700; }
+.lastmove { font-size: 13.5px; color: var(--ink-soft); min-height: 1.6em; }
+.read { font-size: 13px; color: var(--ink-soft); border-left: 3px solid var(--line); padding: 2px 0 2px 10px; }
+.btns { display: flex; flex-wrap: wrap; gap: 8px; }
+button { font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 6px; border: 1.5px solid var(--ink); background: var(--sheet); color: var(--ink); cursor: pointer; }
+button.primary { background: var(--ink); color: var(--sheet); }
+button:disabled { opacity: .4; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--you); outline-offset: 2px; }
+fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+legend { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: var(--ink-soft); padding: 0 4px; }
+.lbl { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+label { display: flex; gap: 8px; align-items: center; font-size: 14px; cursor: pointer; }
+.seg { display: flex; gap: 6px; }
+.seg label { flex: 1; white-space: nowrap; justify-content: center; border: 1.5px solid var(--line); border-radius: 6px; padding: 6px 4px; text-align: center; font-size: 13.5px; position: relative; }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.seg label:has(input:checked) { border-color: var(--ink); font-weight: 700; }
+.seg label:has(input:focus-visible) { outline: 2px solid var(--you); outline-offset: 2px; }
+details { font-size: 13.5px; color: var(--ink-soft); }
+summary { cursor: pointer; color: var(--ink); font-weight: 500; }
+details ul { padding-left: 1.2em; margin: 6px 0 0; }
+.nf .rf, .ff .rn { display: none; }
+.hall { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 20px; border-top: 1.5px solid var(--line); padding-top: 18px; }
+@media (max-width: 780px) { .hall { grid-template-columns: minmax(0, 1fr); } }
+.hall h2 { font-size: 15px; font-weight: 900; margin: 0 0 10px; letter-spacing: .04em; }
+.rate { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rate .card { border: 1.5px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--sheet); }
+.rate .k { font-size: 12px; color: var(--ink-soft); font-weight: 700; letter-spacing: .06em; }
+.rate .pct { font-family: var(--font-hand); font-weight: 600; font-size: 34px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.rate .pct small { font-size: 14px; color: var(--ink-soft); font-family: var(--font-body); font-weight: 400; margin-left: 2px; }
+.rate .n { font-size: 12.5px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.champs { list-style: none; padding: 0; margin: 0; max-height: 300px; overflow-y: auto; border: 1.5px solid var(--line); border-radius: 8px; background: var(--sheet); }
+.champs li { display: grid; grid-template-columns: 2.4em minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 7px 12px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.champs li:last-child { border-bottom: none; }
+.champs .no { font-family: var(--font-hand); font-weight: 600; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.champs .nm { font-weight: 700; overflow-wrap: anywhere; }
+.champs .meta { font-size: 12px; color: var(--ink-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.champs .empty { display: block; color: var(--ink-soft); }
+.oldhall { margin-top: 12px; }
+.oldhall .champs { max-height: 200px; }
+.hallnote { font-size: 12.5px; color: var(--ink-soft); margin: 8px 0 0; }
+.entry { display: flex; flex-direction: column; gap: 8px; border: 2px solid var(--you); border-radius: 8px; padding: 12px; background: var(--sheet); }
+.entry[hidden] { display: none; }
+.entry b { color: var(--you); }
+.entry .row { display: flex; gap: 8px; }
+.entry input { flex: 1; min-width: 0; font: inherit; padding: 7px 10px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); }
+.entry .msg { font-size: 12.5px; color: var(--ink-soft); min-height: 1.2em; }
+.result { font-family: var(--font-hand); font-size: 22px; font-weight: 600; }
+.result.you { color: var(--you); } .result.ai { color: var(--ai); }
+.flipbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13.5px; }
+.flipbar[hidden] { display: none; }
+.chip { border: 1.5px dashed var(--pending); border-radius: 999px; padding: 2px 10px; }
+
+/* site bar (same on every game of 異次元のボードゲーム部屋) */
+.sitebar { display: flex; align-items: center; gap: 12px; height: 48px; margin: -24px -16px 22px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--sheet); }
+.sitebar a { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; font-weight: 700; font-size: 14px; min-width: 0; }
+.sitebar a span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sitebar a:hover span { text-decoration: underline; }
+.sitebar a:focus-visible { outline: 2px solid var(--you); outline-offset: 3px; border-radius: 6px; }
+.sitebar svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.sitebar small { font-weight: 500; color: var(--ink-soft); }
+/* the English site name is long: on phones it takes two short lines instead of being cut off */
+@media (max-width: 520px) { html[lang="en"] .sitebar a > span { white-space: normal; line-height: 1.2; font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; } html[lang="en"] .sitebar small { display: none; } }
+body.focus .sitebar { display: none; }
+body.focus .hall { display: none !important; }
+.sitebar .lang-tool { margin-left: auto; flex: none; height: 32px; width: auto; padding: 0 11px; font-size: 12.5px; font-weight: 700; line-height: 1; border: 1.5px solid var(--ink); border-radius: 6px; background: var(--sheet); color: var(--ink); }
+.score .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.champs .empty { grid-column: 1 / -1; }
+/* online rooms */
+.aiopts, .online { display: flex; flex-direction: column; gap: 8px; }
+.online input { font: inherit; padding: 7px 10px; border: 1.5px solid var(--line); border-radius: 6px; background: var(--paper); color: var(--ink); min-width: 0; }
+.online .row { display: flex; gap: 8px; }
+.online .row button.primary { flex: 1; }
+.online-status { font-size: 13px; color: var(--ink-soft); line-height: 1.55; }
+.online-status.on { color: var(--you); font-weight: 700; }
+
+/* focus (full-screen) mode */
+.fsbar { display: none; }
+body.focus { padding: 0; overflow: hidden; }
+body.focus .wrap { position: fixed; inset: 0; max-width: none; display: flex; flex-direction: column; gap: 0; background: var(--paper); padding: env(safe-area-inset-top, 0px) 12px env(safe-area-inset-bottom, 0px); }
+body.focus header, body.focus aside { display: none; }
+body.focus .fsbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 4px; }
+.fsbar .fsscore { font-family: var(--font-hand); font-weight: 600; font-size: 22px; font-variant-numeric: tabular-nums; }
+.fsbar .fsscore .y { color: var(--you); } .fsbar .fsscore .a { color: var(--ai); }
+.fsbar .fsstatus { flex: 1; min-width: 0; font-size: 14px; color: var(--ink-soft); }
+:root[lang="en"] .fsbar .fsstatus { min-width: 12em; } /* English can't break mid-word: keep the status readable on phones */
+body.focus .sheet { flex: 1; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; border: none; border-radius: 0; padding: 8px; }
+body.focus svg#board { max-width: none; width: min(100%, calc(100dvh - 96px)); height: auto; }
+</style>
+
+<nav class="sitebar" aria-label="サイト" data-en-attr="aria-label:Site">
+  <a href="https://yataramath.github.io/" target="_top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg><span data-en-html="Board Games from Another Dimension <small>all games</small>">異次元のボードゲーム部屋 <small>ゲーム一覧</small></span></a>
+  <button type="button" class="tool lang-tool" id="langBtn" data-i18n-skip lang="en" aria-label="Switch to English" title="Switch to English">EN</button>
+</nav>
+
+<div class="wrap">
+  <header>
+    <div class="logo" aria-hidden="true">6</div>
+    <div class="t">
+      <h1 id="h1" data-en="Torus 6">トーラス6</h1>
+      <p class="sub" id="subText"></p>
+    </div>
+    <div class="modes" role="group" aria-label="ゲームの種類" data-en-attr="aria-label:Game type">
+      <button id="modeFlip" aria-pressed="true" data-en="+1 rule">+1あり</button>
+      <button id="modeNoFlip" aria-pressed="false" data-en="Normal">ノーマル</button>
+    </div>
+  </header>
+
+  <div class="fsbar">
+    <span class="fsscore"><span class="y"><span data-en="You">あなた</span> <span id="fsYou">0</span></span>　<span class="a"><span id="fsAiName">AI</span> <span id="fsAi">0</span></span></span>
+    <span class="fsstatus" id="fsStatus"></span>
+    <button id="fsUndo" data-en="Undo">待った</button>
+    <button id="fsExit" data-en="Exit full screen">全画面を閉じる</button>
+  </div>
+
+  <div class="sheet" id="sheetBox">
+    <svg id="board" viewBox="-58 -58 616 616" aria-label="盤面" data-en-attr="aria-label:Board"></svg>
+  </div>
+
+  <aside>
+    <div class="scores">
+      <div class="score you" id="scYou"><div class="who" data-en="You">あなた</div><div class="pts"><span id="ptYou">0</span><small data-en="pts">点</small></div></div>
+      <div class="score ai" id="scAi"><div class="who" id="whoAi">AI</div><div class="pts"><span id="ptAi">0</span><small data-en="pts">点</small></div></div>
+    </div>
+    <div class="status" id="status" aria-live="polite"></div>
+    <form class="entry" id="entry" hidden>
+      <b data-en="You beat the Strongest! Add your name to the hall of fame.">最強に勝ちました。殿堂に名前を残せます。</b>
+      <div class="row"><input id="entryName" maxlength="20" placeholder="名前（ニックネームでOK・20文字まで）" data-en-attr="placeholder:Your name (nickname is fine, up to 20 characters)" autocomplete="nickname"><button class="primary" id="entryBtn" type="submit" data-en="Save">登録</button></div>
+      <div class="msg" id="entryMsg"></div>
+    </form>
+    <div class="flipbar" id="flipbar" hidden><span class="chip" id="flipchip"></span><button id="flipEnd" hidden data-en="+1 and end turn">+1して手番を終える</button><button id="flipCancel" data-en="Cancel +1">+1をやめる</button></div>
+    <div class="lastmove" id="lastmove"></div>
+    <div class="read" id="read"></div>
+    <div class="btns">
+      <button class="primary" id="newBtn" data-en="New game">新しい対局</button>
+      <button id="undoBtn" data-en="Undo">待った</button>
+      <button id="shuffleBtn" data-en="New board">別の盤で</button>
+      <button id="fsBtn" data-en="Full screen">全画面</button>
+    </div>
+    <fieldset>
+      <legend data-en="Settings for the next game">次の対局の設定</legend>
+      <div class="lbl" data-en="Opponent">相手</div>
+      <div class="seg" role="radiogroup" aria-label="相手" data-en-attr="aria-label:Opponent">
+        <label><input type="radio" name="opp" id="oppAi" value="ai" checked>AI</label>
+        <label><input type="radio" name="opp" id="oppNet" value="online"><span data-en="Online">オンライン</span></label>
+      </div>
+      <div class="online" id="onlineBox" hidden>
+        <div class="lbl" data-en="Room name (shared password)">部屋の名前（合言葉）</div>
+        <input id="roomName" maxlength="24" placeholder="例：ろく123" data-en-attr="placeholder:e.g. roku123" autocomplete="off">
+        <div class="lbl" data-en="Your name">あなたの名前</div>
+        <input id="nickName" maxlength="16" placeholder="ニックネーム" data-en-attr="placeholder:Nickname" autocomplete="nickname">
+        <div class="row"><button class="primary" id="joinBtn" type="button" data-en="Join room">部屋に入る</button><button id="leaveBtn" type="button" disabled data-en="Leave">出る</button></div>
+        <div class="online-status" id="onlineStatus" aria-live="polite"></div>
+      </div>
+      <div class="aiopts" id="aiOpts">
+      <div class="lbl" data-en="AI strength">AIの強さ</div>
+      <div class="seg" role="radiogroup" aria-label="AIの強さ" data-en-attr="aria-label:AI strength">
+        <label><input type="radio" name="level" id="lvNormal" value="normal"><span data-en="Normal">普通</span></label>
+        <label><input type="radio" name="level" id="lvStrong" value="strong"><span data-en="Fairly strong">まあまあ強い</span></label>
+        <label><input type="radio" name="level" id="lvMax" value="max" checked><span data-en="Strongest">最強</span></label>
+      </div>
+      <div class="lbl" data-en="Who moves first">先手</div>
+      <div class="seg" role="radiogroup" aria-label="先手" data-en-attr="aria-label:Who moves first">
+        <label><input type="radio" name="first" id="firstYou" value="you" checked><span data-en="You">あなた</span></label>
+        <label><input type="radio" name="first" id="firstAi" value="ai">AI</label>
+      </div>
+      </div>
+      <label><input type="checkbox" id="showRead" checked><span data-en="Show the AI's analysis">AIの読みを表示</span></label>
+      <label><input type="checkbox" id="sound" checked><span data-en="Play sounds">打ったときの音を鳴らす</span></label>
+    </fieldset>
+    <details>
+      <summary data-en="Rules">ルール</summary>
+      <ul>
+        <li data-en="The board wraps around: its top touches its bottom and its left touches its right, like the surface of a donut. There is no outer border, so the edges on the rim can be drawn too; at the start the whole board is one region. The faded cells around the board show what lies across the rim. Players take turns drawing one edge at a time.">盤の上と下、左と右はつながっている（ドーナツの表面）。外枠はないので端の辺も引けて、最初は盤全体が1つの区画。盤のまわりのうすいマスは、端の向こう側にあるマス。辺を交互に1本ずつ引く。</li>
+        <li data-en="The numbers are laid out anew for every game: 1 to 5, the same numbers loosely grouped (about seven 1s, six 2s, five 3s, four 4s and three 5s).">数字の並びは対局ごとに変わる。1〜5が、同じ数字どうしなんとなく固まって並ぶ（1が7つ、2が6つ、3が5つ、4が4つ、5が3つくらい）。</li>
+        <li class="rf" data-en="On your turn, before drawing your edge, you may raise the number of one cell that hasn't been taken yet by 1 (optional). The same cell can be raised again on later turns, so there is no upper limit.">自分の番では、辺を引く前に、まだ取られていないマスを1つ選んで数字を1増やしてもよい（増やさなくてもよい）。同じマスを何度でも増やせるので、数字に上限はない。</li>
+        <li class="rn" data-en="When a region closed off by lines has the same number in every cell, whoever drew that edge scores the sum of the numbers in it. Close two regions at once and you score both.">線で閉じた区画のマスがすべて同じ数字になったら、その辺を引いた人がその区画の数字の合計をもらう。2つの区画が同時に閉じたら両方もらえる。</li>
+        <li class="rn" data-en="No more edges can be drawn inside a taken region.">取られた区画の中には、もう線を引けない。</li>
+        <li class="rf" data-en="The moment a region closed off by lines has the same number in every cell, you score the sum of the numbers in it — whether you closed it by drawing an edge or made the numbers match with your +1. Close two regions at once and you score both.">線で閉じた区画のマスがすべて同じ数字になったら、その瞬間にその区画の数字の合計をもらう。辺を引いて閉じたときも、+1で同じ数字にしたときも同じ。2つの区画が同時に閉じたら両方もらえる。</li>
+        <li class="rf" data-en="Inside a taken region you can no longer draw edges or raise numbers. If your +1 takes a region, draw your edge somewhere else (if it was the last region, your turn ends without an edge).">取られた区画の中には、もう線を引けないし、+1もできない。+1で区画を取ったら、辺はそれ以外の場所に引く（最後の区画なら辺は引かずに手番終了）。</li>
+        <li data-en="The game ends when every region has been taken. The higher score wins.">全部の区画が取られたら終了。点数が多いほうの勝ち。</li>
+        <li data-en="Online: set Opponent to Online, and two players who enter the same room name play each other. Whoever joins first moves first, and their board and +1 setting are used.">オンライン：「相手」をオンラインにして、2人で同じ部屋の名前を入れると対戦できます。先に入った人が先手で、盤面と+1のあり・なしも先に入った人の設定になります。</li>
+      </ul>
+      <p class="rn" style="margin:8px 0 0" data-en="Controls: click the edge you want to draw.">操作：引きたい辺をクリックします。</p>
+      <p class="rf" style="margin:8px 0 0" data-en="Controls: click a cell to mark it for +1 (click again to cancel). Clicking an edge completes your turn.">操作：マスをクリックすると+1の予約（もう一度クリックで取り消し）。辺をクリックすると手番が確定します。</p>
+    </details>
+  </aside>
+
+  <section class="hall" id="hall" hidden>
+    <div>
+      <h2 data-en="Challenges vs. the Strongest AI">最強AIへの挑戦成績</h2>
+      <div class="rate">
+        <div class="card"><div class="k" data-en="+1 rule">+1あり</div><div class="pct" id="rateFlip">–</div><div class="n" id="nFlip"></div></div>
+        <div class="card"><div class="k" data-en="Normal">ノーマル</div><div class="pct" id="rateNo">–</div><div class="n" id="nNo"></div></div>
+      </div>
+      <p class="hallnote" data-en="Challengers' win rate. Only games played to the end against Strongest are counted. Undo is not available against Strongest.">挑戦者の勝率です。「最強」で最後まで指した対局だけを数えます。最強戦では「待った」は使えません。</p>
+    </div>
+    <div>
+      <h2 data-en="Hall of fame (beat the Strongest)">殿堂（最強に勝った人）</h2>
+      <ol class="champs" id="champs"><li><span class="empty" data-en="Loading…">読み込み中…</span></li></ol>
+      <details class="oldhall" id="oldHall" hidden><summary data-en="Hall of fame of the old rule (flips)">前のルール（裏返し）の殿堂</summary><ol class="champs" id="oldChamps"></ol></details>
+    </div>
+  </section>
+</div>
+
+<script id="engine" type="text/plain">
+'use strict';
+// ===== Game "6" engine (fast, for the AI) =====
+// Cells 0..24 (r*5+c). Ho bit i: the edge to the RIGHT of cell i is still undrawn; Vo bit i: the edge BELOW cell i.
+// On the torus the right of column 5 is column 1 and the bottom row touches the top row; on the plain board those
+// outer edges are drawn from the start. U: cells not taken yet. VAL: the numbers now (they only go up, by +1 turns).
+// A turn = optional +1 on one untaken cell (PLUS only), then one undrawn edge inside the untaken area.
+// Every region that ends up with one number everywhere is taken by the mover.
+const TORUS = true;
+let PLUS = true;
+const FULL = (1 << 25) - 1;
+let COL4 = 0, ROW4 = 0;
+for (let i = 0; i < 25; i++) { if (i % 5 === 4) COL4 |= 1 << i; if (i >= 20) ROW4 |= 1 << i; }
+const HO0 = TORUS ? FULL : FULL & ~COL4, VO0 = TORUS ? FULL : FULL & ~ROW4;
+const VAL = new Int8Array(25);
+const VM = new Int32Array(80);            // VM[v] = cells showing v
+const ZR = new Int32Array(25);            // hashing: each +1 on cell c adds ZR[c]
+let ZH = 0;
+(() => { let s = 0x2545F491; for (let i = 0; i < 25; i++) { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; ZR[i] = s | 1; } })();
+function setVals(V) { VM.fill(0); ZH = 0; for (let i = 0; i < 25; i++) { VAL[i] = V[i]; VM[V[i]] |= 1 << i; } }
+function incCell(c) { const b = 1 << c, v = VAL[c]; VM[v] &= ~b; VM[v + 1] |= b; VAL[c] = v + 1; ZH = (ZH + ZR[c]) | 0; }
+function decCell(c) { const b = 1 << c, v = VAL[c]; VM[v] &= ~b; VM[v - 1] |= b; VAL[c] = v - 1; ZH = (ZH - ZR[c]) | 0; }
+
+function flood(seed, Ho, Vo, within) {
+  let S = seed;
+  for (;;) {
+    const r = S & Ho, d = S & Vo;
+    const N = (S | ((r & ~COL4) << 1) | ((r & COL4) >>> 4) | ((S >>> 1) & Ho & ~COL4) | ((S << 4) & Ho & COL4)
+      | ((d & ~ROW4) << 5) | ((d & ROW4) >>> 20) | ((S >>> 5) & Vo & ~ROW4) | ((S << 20) & Vo & ROW4)) & within;
+    if (N === S) return S;
+    S = N;
+  }
+}
+const rightOf = a => (a % 5 === 4 ? a - 4 : a + 1), downOf = a => (a >= 20 ? a - 20 : a + 5);
+function popcnt(x) { x = x - ((x >>> 1) & 0x55555555); x = (x & 0x33333333) + ((x >>> 2) & 0x33333333); return (((x + (x >>> 4)) & 0x0F0F0F0F) * 0x01010101) >>> 24; }
+const low = P => 31 - Math.clz32(P & -P);
+// if P shows one number everywhere, its total; else 0
+function monoGain(P) { const v = VAL[low(P)]; return (P & ~VM[v]) === 0 ? v * popcnt(P) : 0; }
+function sumVals(P) { let s = 0; while (P) { const b = P & -P; P ^= b; s += VAL[31 - Math.clz32(b)]; } return s; }
+function legalEdges(Ho, Vo, U) {
+  const out = [];
+  let hb = Ho & U; while (hb) { const b = hb & -hb; hb ^= b; out.push(31 - Math.clz32(b)); }
+  let vb = Vo & U; while (vb) { const b = vb & -vb; vb ^= b; out.push(25 + 31 - Math.clz32(b)); }
+  return out;
+}
+
+// ===== Fast move generation =====
+// Each move: inc (-1..24), edge (-1..49), gain, child Ho,Vo,U (the +1 itself is applied by the caller)
+const MAXM = 1400, MAXPLY = 56;
+const gInc = new Int8Array(MAXM * MAXPLY), gEdge = new Int8Array(MAXM * MAXPLY), gGain = new Int16Array(MAXM * MAXPLY);
+const gH = new Int32Array(MAXM * MAXPLY), gV = new Int32Array(MAXM * MAXPLY), gU = new Int32Array(MAXM * MAXPLY), gS = new Int32Array(MAXM * MAXPLY);
+const regionOf = new Int32Array(25 * MAXPLY);
+const incRegGain = new Int32Array(25);
+
+function genMoves(Ho, Vo, U, base, ply, hot) {
+  if (hot === undefined) hot = -1;
+  const rb = ply * 25;
+  let rest = U;
+  while (rest) { const s = rest & -rest; const R = flood(s, Ho, Vo, U); rest &= ~R; let x = R; while (x) { const b = x & -x; x ^= b; regionOf[rb + 31 - Math.clz32(b)] = R; } }
+  // +1-only gain for each cell (takes its own region if that region becomes one number)
+  let ux = PLUS ? U : 0;
+  while (ux) { const b = ux & -ux; ux ^= b; const c = 31 - Math.clz32(b); incCell(c); incRegGain[c] = monoGain(regionOf[rb + c]); decCell(c); }
+  let n = 0;
+  const edges = legalEdges(Ho, Vo, U);
+  for (let k = 0; k < edges.length; k++) {
+    const e = edges[k], right = e < 25, a = right ? e : e - 25, b2 = right ? rightOf(a) : downOf(a), bit = 1 << a;
+    const nH = right ? Ho & ~bit : Ho, nV = right ? Vo : Vo & ~bit;
+    const R = regionOf[rb + a];
+    const A = flood(bit, nH, nV, R);
+    const split = !((A >>> b2) & 1);
+    const B = split ? R & ~A : 0;
+    const gA0 = split ? monoGain(A) : 0, gB0 = split ? monoGain(B) : 0;
+    { const cap = (gA0 ? A : 0) | (gB0 ? B : 0); const o = base + n++; gInc[o] = -1; gEdge[o] = e; gGain[o] = gA0 + gB0; gH[o] = nH; gV[o] = nV; gU[o] = U & ~cap; }
+    let cx = PLUS ? U : 0;
+    while (cx) {
+      const bb = cx & -cx; cx ^= bb; const c = 31 - Math.clz32(bb);
+      let cap = 0, gain = 0;
+      if ((R & bb) && incRegGain[c]) continue;            // the +1 took this region: no edge inside it
+      if (R & bb) {
+        if (split) {
+          incCell(c);
+          if (A & bb) { const g1 = monoGain(A); if (g1) { cap |= A; gain += g1; } if (gB0) { cap |= B; gain += gB0; } }
+          else { const g1 = monoGain(B); if (g1) { cap |= B; gain += g1; } if (gA0) { cap |= A; gain += gA0; } }
+          decCell(c);
+        }
+      } else {
+        if (gA0) { cap |= A; gain += gA0; } if (gB0) { cap |= B; gain += gB0; }
+        const g1 = incRegGain[c]; if (g1) { cap |= regionOf[rb + c]; gain += g1; }
+      }
+      if (gain === 0 && !(hot & bb)) continue;
+      const o = base + n++; gInc[o] = c; gEdge[o] = e; gGain[o] = gain; gH[o] = nH; gV[o] = nV; gU[o] = U & ~cap;
+    }
+  }
+  // a +1 that takes the whole remaining area: the turn ends without an edge
+  let cx2 = PLUS ? U : 0;
+  while (cx2) { const bb = cx2 & -cx2; cx2 ^= bb; const c = 31 - Math.clz32(bb);
+    if (incRegGain[c] && regionOf[rb + c] === U) { const o = base + n++; gInc[o] = c; gEdge[o] = -1; gGain[o] = incRegGain[c]; gH[o] = Ho; gV[o] = Vo; gU[o] = 0; } }
+  return n;
+}
+
+// ===== Best immediate gain for the side to move (fast; the evaluation) =====
+// value of P if one +1 inside P makes it one number (P is not one number yet), else 0
+function oneOffFix(P) {
+  const cnt = popcnt(P), a = VAL[low(P)], same = P & VM[a], off = P & ~same;
+  if (!off) return 0;
+  if ((off & (off - 1)) === 0) { const c = low(off); if (VAL[c] === a - 1) return a * cnt; }
+  if ((same & (same - 1)) === 0) { const b = VAL[low(off)]; if (b === a + 1 && (off & ~VM[b]) === 0) return b * cnt; }
+  return 0;
+}
+function incPieceVal(P, g) {
+  if (g) { if ((P & (P - 1)) === 0) return VAL[low(P)] + 1; return 0; }
+  return oneOffFix(P);
+}
+function maxGainFast(Ho, Vo, U) {
+  if (!U) return 0;
+  const regs = [], fix = [];
+  let rest = U;
+  while (rest) { const s = rest & -rest; const R = flood(s, Ho, Vo, U); rest &= ~R; regs.push(R); fix.push(PLUS ? oneOffFix(R) : 0); }
+  let b1 = 0, b1i = -1, b2 = 0;
+  for (let i = 0; i < regs.length; i++) { const f = fix[i]; if (f > b1) { b2 = b1; b1 = f; b1i = i; } else if (f > b2) b2 = f; }
+  let best = b1;
+  for (let i = 0; i < regs.length; i++) {
+    const R = regs[i], excl = i === b1i ? b2 : b1;
+    for (let pass = 0; pass < 2; pass++) {
+      let eb = (pass ? Vo : Ho) & R;
+      while (eb) {
+        const bb = eb & -eb; eb ^= bb; const a = 31 - Math.clz32(bb);
+        const nH = pass ? Ho : Ho & ~bb, nV = pass ? Vo & ~bb : Vo;
+        const A = flood(bb, nH, nV, R);
+        if ((A >>> (pass ? downOf(a) : rightOf(a))) & 1) continue;
+        const B = R & ~A, gA = monoGain(A), gB = monoGain(B);
+        const g = PLUS ? Math.max(gA + gB + excl, incPieceVal(A, gA) + gB, gA + incPieceVal(B, gB)) : gA + gB;
+        if (g > best) best = g;
+      }
+    }
+  }
+  return best;
+}
+
+// ===== Search =====
+const IS_WORKER = typeof document === 'undefined';
+const TT_BITS = IS_WORKER ? 22 : 4, TT_SIZE = 1 << TT_BITS;
+const ttK1 = new Int32Array(TT_SIZE), ttK2 = new Int32Array(TT_SIZE), ttK3 = new Int32Array(TT_SIZE);
+const ttV = new Int16Array(TT_SIZE), ttF = new Uint8Array(TT_SIZE), ttM = new Int16Array(TT_SIZE), ttD = new Int8Array(TT_SIZE);
+ttK1.fill(-1);
+function ttClear() { ttK1.fill(-1); }
+const EXACT = 1, LOWER = 2, UPPER = 3;
+let nodes = 0, deadline = Infinity, aborted = false, SELECTIVE = true;
+const hist = new Int32Array(26 * 51);
+const INF = 3000;
+const EXACT_EDGES = 14;
+const mkOf = (inc, e) => (inc + 1) * 51 + e + 1;
+
+function search(Ho, Vo, U, alpha, beta, depth, ply) {
+  if ((++nodes & 1023) === 0 && Date.now() > deadline) { aborted = true; return 0; }
+  if (U === 0) return 0;
+  // bound: everything left, plus one more for every +1 still to come
+  const rem = sumVals(U) + (PLUS ? popcnt(Ho & U) + popcnt(Vo & U) + 1 : 0);
+  if (alpha >= rem) return alpha;
+  if (beta <= -rem) return beta;
+  const k1 = Ho & U, k2 = Vo & U, k3 = (ZH + Math.imul(U, 0x9E3779B1)) | 0;
+  const idx = (Math.imul(k1 ^ 0x5bd1e995, 0x9E3779B1) ^ Math.imul(k2 + 0x7F4A7C15, 0x85EBCA6B) ^ Math.imul(k3 + 0x1b873593, 0xC2B2AE35)) >>> (32 - TT_BITS);
+  let ttMove = -1;
+  if (ttK1[idx] === k1 && ttK2[idx] === k2 && ttK3[idx] === k3) {
+    if (ttD[idx] >= depth) { const v = ttV[idx], f = ttF[idx]; if (f === EXACT) return v; if (f === LOWER && v >= beta) return v; if (f === UPPER && v <= alpha) return v; }
+    ttMove = ttM[idx];
+  }
+  if (depth <= 0) return maxGainFast(Ho, Vo, U) >> 1;
+  const base = ply * MAXM;
+  let hot = -1;
+  if (SELECTIVE && PLUS) {
+    hot = 0; const g0 = maxGainFast(Ho, Vo, U);
+    let cx = U; while (cx) { const bb = cx & -cx; cx ^= bb; const c = 31 - Math.clz32(bb); incCell(c); if (maxGainFast(Ho, Vo, U) !== g0) hot |= bb; decCell(c); }
+  }
+  const n = genMoves(Ho, Vo, U, base, ply, hot);
+  for (let k = 0; k < n; k++) {
+    const o = base + k, mk = mkOf(gInc[o], gEdge[o]);
+    gS[o] = (mk === ttMove ? 1 << 29 : 0) + (gGain[o] << 20) + Math.min(hist[mk], 500000) + (gInc[o] < 0 ? 1 : 0);
+  }
+  const a0 = alpha; let best = -INF, bestMk = -1;
+  for (let k = 0; k < n; k++) {
+    let bi = k; for (let j = k + 1; j < n; j++) if (gS[base + j] > gS[base + bi]) bi = j;
+    if (bi !== k) swapMove(base + k, base + bi);
+    const o = base + k, g = gGain[o], c = gInc[o];
+    if (c >= 0) incCell(c);
+    const v = g - search(gH[o], gV[o], gU[o], g - beta, g - alpha, depth - 1, ply + 1);
+    if (c >= 0) decCell(c);
+    if (aborted) return 0;
+    if (v > best) { best = v; bestMk = mkOf(c, gEdge[o]); }
+    if (v > alpha) alpha = v;
+    if (alpha >= beta) { hist[mkOf(c, gEdge[o])] += depth * depth; break; }
+  }
+  ttK1[idx] = k1; ttK2[idx] = k2; ttK3[idx] = k3; ttV[idx] = best; ttM[idx] = bestMk; ttD[idx] = depth;
+  ttF[idx] = best <= a0 ? UPPER : best >= beta ? LOWER : EXACT;
+  return best;
+}
+function swapMove(i, j) {
+  let t;
+  t = gInc[i]; gInc[i] = gInc[j]; gInc[j] = t; t = gEdge[i]; gEdge[i] = gEdge[j]; gEdge[j] = t;
+  t = gGain[i]; gGain[i] = gGain[j]; gGain[j] = t; t = gS[i]; gS[i] = gS[j]; gS[j] = t;
+  t = gH[i]; gH[i] = gH[j]; gH[j] = t; t = gV[i]; gV[i] = gV[j]; gV[j] = t; t = gU[i]; gU[i] = gU[j]; gU[j] = t;
+}
+function rootSearch(depth, timeLeft, order) {
+  deadline = Date.now() + timeLeft; aborted = false;
+  let alpha = -INF, best = null;
+  for (const m of order) {
+    const g = m.gain;
+    if (m.inc >= 0) incCell(m.inc);
+    const sub = (a, b) => g - search(m.Ho, m.Vo, m.U, g - b, g - a, depth - 1, 1);
+    let v;
+    if (best === null) v = sub(-INF, INF);
+    else { v = sub(alpha, alpha + 1); if (!aborted && v > alpha) v = sub(alpha, INF); }
+    if (m.inc >= 0) decCell(m.inc);
+    if (aborted) return null;
+    m.v = v;
+    if (best === null || v > alpha) { alpha = v; best = m; }
+  }
+  return { best, value: alpha };
+}
+function allRootMoves(st) {
+  const n = genMoves(st.Ho, st.Vo, st.U, 0, 0);
+  const out = [];
+  for (let k = 0; k < n; k++) out.push({ inc: gInc[k], edge: gEdge[k], gain: gGain[k], Ho: gH[k], Vo: gV[k], U: gU[k] });
+  return out;
+}
+function oppAfter(m) { if (!m.U) return 0; if (m.inc >= 0) incCell(m.inc); const g = maxGainFast(m.Ho, m.Vo, m.U); if (m.inc >= 0) decCell(m.inc); return g; }
+
+// level: 'normal' | 'strong' | 'max'
+const MAX_THINK_MS = 6500;
+function think(st, level) {
+  const tStart = Date.now();
+  setVals(st.V);
+  hist.fill(0);
+  const moves = allRootMoves(st);
+  const rnd = () => Math.random();
+  for (const m of moves) { m.opp = oppAfter(m); m.s2 = m.gain - m.opp; m.r = rnd(); }
+  if (level === 'normal') {
+    const careful = rnd() < 0.6;
+    moves.sort((a, b) => (b.gain - a.gain) || (careful ? (a.opp - b.opp) : 0) || (a.r - b.r));
+    const m = moves[0];
+    return { inc: m.inc, edge: m.edge, value: null, exact: false, depth: 1 };
+  }
+  moves.sort((a, b) => (b.s2 - a.s2) || ((b.inc < 0) - (a.inc < 0)) || (a.r - b.r));
+  if (level === 'strong') { const m = moves[0]; return { inc: m.inc, edge: m.edge, value: m.s2, exact: false, depth: 2 }; }
+  const nEdges = legalEdges(st.Ho, st.Vo, st.U).length;
+  let t0 = Date.now(), budget = MAX_THINK_MS - (t0 - tStart);
+  let last = { inc: moves[0].inc, edge: moves[0].edge, value: moves[0].s2, exact: false, depth: 2 };
+  if (!PLUS) {
+    const exactMs = Math.min(budget - 300, nEdges <= 24 ? 5500 : nEdges <= 28 ? 3000 : 0);
+    if (exactMs > 0) {
+      if (SELECTIVE) { ttClear(); SELECTIVE = false; }
+      const r = rootSearch(nEdges + 1, exactMs, moves);
+      if (r) return { inc: -1, edge: r.best.edge, value: r.value, exact: true, depth: nEdges };
+      budget = MAX_THINK_MS - (Date.now() - tStart); t0 = Date.now();
+    }
+  }
+  const sel = PLUS ? nEdges > EXACT_EDGES : false;
+  if (sel !== SELECTIVE) ttClear();
+  SELECTIVE = sel;
+  for (let d = 3; d <= nEdges + 1; d++) {
+    const left = budget - (Date.now() - t0);
+    if (left < 100) break;
+    const r = rootSearch(d, left, moves);
+    if (!r) break;
+    const exact = !SELECTIVE && d >= nEdges;
+    last = { inc: r.best.inc, edge: r.best.edge, value: r.value, exact, depth: d };
+    const i = moves.indexOf(r.best); moves.splice(i, 1); moves.unshift(r.best);
+    if (exact) break;
+    if (Date.now() - t0 > budget * 0.4) break;
+  }
+  return last;
+}
+
+if (typeof self !== 'undefined' && typeof document === 'undefined' && typeof module === 'undefined') {
+  self.onmessage = (ev) => {
+    const m = ev.data;
+    if (m.type === 'reset') { ttClear(); return; }
+    if (m.type === 'think') {
+      if (typeof m.plus === 'boolean' && m.plus !== PLUS) { PLUS = m.plus; ttClear(); }
+      const r = think(m.st, m.level); self.postMessage({ id: m.id, ...r });
+    }
+  };
+}
+if (typeof module !== 'undefined') module.exports = { setPlus: x => { PLUS = x; ttClear(); }, setVals, think, genMoves, allRootMoves, maxGainFast, legalEdges, gInc, gEdge, gGain, gU, gH, gV, VAL, incCell, decCell, ttClear };
+
+</script>
+<script>
+// 「6」のルール（短くて確かめやすい版）。ページの表示・記録係の棋譜チェック・AIのテストに使う。
+// torus: 盤の端がつながっている（トーラス）。plus: 自分の番に、辺を引く前にマスを1つ「+1」してよい。
+// 辺 e：0〜24 はマス e の右の辺、25〜49 はマス e-25 の下の辺（ふつうの盤では右端・下端の辺は最初から引いてある）。
+function sixRules(torus, plus, board) {
+  'use strict';
+  const FULL = (1 << 25) - 1;
+  let COL4 = 0, ROW4 = 0;
+  for (let i = 0; i < 25; i++) { if (i % 5 === 4) COL4 |= 1 << i; if (i >= 20) ROW4 |= 1 << i; }
+  const HO0 = torus ? FULL : FULL & ~COL4, VO0 = torus ? FULL : FULL & ~ROW4;
+  function flood(seed, Ho, Vo, within) {
+    let S = seed;
+    for (;;) {
+      const r = S & Ho, d = S & Vo;
+      const N = (S | ((r & ~COL4) << 1) | ((r & COL4) >>> 4) | ((S >>> 1) & Ho & ~COL4) | ((S << 4) & Ho & COL4)
+        | ((d & ~ROW4) << 5) | ((d & ROW4) >>> 20) | ((S >>> 5) & Vo & ~ROW4) | ((S << 20) & Vo & ROW4)) & within;
+      if (N === S) return S;
+      S = N;
+    }
+  }
+  const ends = e => e < 25 ? [e, e % 5 === 4 ? e - 4 : e + 1] : [e - 25, e >= 45 ? e - 45 : e - 20];
+  const cellsOf = P => { const o = []; for (let i = 0; i < 25; i++) if ((P >>> i) & 1) o.push(i); return o; };
+  const mono = (P, V) => { const c = cellsOf(P); return c.every(i => V[i] === V[c[0]]); };
+  const sum = (P, V) => cellsOf(P).reduce((s, i) => s + V[i], 0);
+  const edgeOpen = (st, e) => { if (e < 0 || e > 49) return false; const a = e < 25 ? e : e - 25; return ((st.U >>> a) & 1) === 1 && (((e < 25 ? st.Ho : st.Vo) >>> a) & 1) === 1; };
+  const edges = st => { const o = []; for (let e = 0; e < 50; e++) if (edgeOpen(st, e)) o.push(e); return o; };
+  function initial() { return { Ho: HO0, Vo: VO0, U: FULL, V: board.slice() }; }
+  // one turn: optional +1 on cell `inc` (-1 = none), then draw edge `e` (-1 only when the +1 took the last region)
+  function applyTurn(st, inc, e) {
+    let Ho = st.Ho, Vo = st.Vo, U = st.U, cap = 0;
+    const V = st.V.slice();
+    if (inc >= 0) {
+      if (!plus || inc > 24 || !((U >>> inc) & 1)) return null;
+      V[inc]++;
+      const R = flood(1 << inc, Ho, Vo, U);
+      if (mono(R, V)) { cap |= R; U &= ~R; }
+    } else if (inc !== -1) return null;
+    if (e < 0) { if (e !== -1 || U !== 0) return null; }
+    else {
+      if (!edgeOpen({ Ho, Vo, U }, e)) return null;
+      const a = e < 25 ? e : e - 25;
+      if (e < 25) Ho &= ~(1 << a); else Vo &= ~(1 << a);
+      let rest = U, c2 = 0;
+      while (rest) { const s = rest & -rest; const R = flood(s, Ho, Vo, U); rest &= ~R; if (mono(R, V)) c2 |= R; }
+      cap |= c2; U &= ~c2;
+    }
+    return { Ho, Vo, U, V, gain: sum(cap, V), cap };
+  }
+  // the turns of a whole game ([inc, e] pairs) → scores of the first and second player, or null if any turn is illegal
+  function replay(turns) {
+    let st = initial(), sc = [0, 0], who = 0;
+    for (const t of turns) {
+      if (st.U === 0) return null;
+      const r = applyTurn(st, t[0], t[1]);
+      if (!r) return null;
+      sc[who] += r.gain; st = r; who ^= 1;
+    }
+    return { over: st.U === 0, first: sc[0], second: sc[1], st };
+  }
+  return { FULL, HO0, VO0, COL4, ROW4, flood, ends, edgeOpen, edges, initial, applyTurn, replay, mono, sum };
+}
+
+// 盤をつくる：1〜5を、だいたい 1×7・2×6・3×5・4×4・5×3 で、同じ数字がなんとなく固まるように並べる
+function sixMakeBoard(torus, rnd) {
+  'use strict';
+  rnd = rnd || Math.random;
+  const COUNT = [0, 7, 6, 5, 4, 3];
+  const nb = i => {
+    const r = (i / 5) | 0, c = i % 5, o = [];
+    for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      let rr = r + dr, cc = c + dc;
+      if (torus) { rr = (rr + 5) % 5; cc = (cc + 5) % 5; } else if (rr < 0 || rr > 4 || cc < 0 || cc > 4) continue;
+      o.push(rr * 5 + cc);
+    }
+    return o;
+  };
+  for (let tries = 0; tries < 200; tries++) {
+    const b = new Array(25).fill(0), left = COUNT.slice(), groups = [];
+    const empty = () => { const o = []; for (let i = 0; i < 25; i++) if (!b[i]) o.push(i); return o; };
+    // seeds: every number gets one; the bigger numbers of cells sometimes get a second one (so they are only loosely together)
+    for (let v = 1; v <= 5; v++) {
+      const seeds = 1 + (COUNT[v] >= 5 && rnd() < 0.45 ? 1 : 0);
+      for (let s = 0; s < seeds; s++) { const e = empty(), i = e[(rnd() * e.length) | 0]; b[i] = v; left[v]--; groups.push({ v, cells: [i] }); }
+    }
+    // grow: a random group with cells left takes a random free neighbour
+    let guard = 0;
+    while (empty().length && guard++ < 500) {
+      const open = groups.filter(g => left[g.v] > 0);
+      if (!open.length) break;
+      const g = open[(rnd() * open.length) | 0];
+      const front = [...new Set(g.cells.flatMap(nb))].filter(i => !b[i]);
+      let i;
+      if (front.length) i = front[(rnd() * front.length) | 0];
+      else { const e = empty(); i = e[(rnd() * e.length) | 0]; }
+      b[i] = g.v; left[g.v]--; g.cells.push(i);
+    }
+    if (empty().length) continue;
+    // not too tidy: at least a few places where different numbers meet, and no number fully walled in by one other number
+    return b;
+  }
+  return [1, 1, 1, 4, 4, 1, 1, 4, 4, 4, 1, 2, 5, 4, 3, 2, 2, 3, 3, 3, 2, 2, 2, 3, 3];
+}
+
+if (typeof module !== 'undefined') module.exports = { sixRules, sixMakeBoard };
+
+</script>
+
+<script>
+const TORUS = true;
+const GAME_KEY = TORUS ? 'six-torus' : 'six';
+// 殿堂と成績：まとめ記録係（入口サイトの config.js から読む）。前のルール（裏返し）の殿堂は前の記録係に残っている
+const RECORD_URL = (window.YATARA && window.YATARA.recordUrl) || '';
+const OLD_RECORD_URL = TORUS ? '' : 'https://script.google.com/macros/s/AKfycbzZbjpbzutfi_3mmpGFne73QroeCyLzQerAWIS0UbkSttUWIUWRgvyAWDtBOkyUy4lS/exec';
+let RULES = null;
+(() => {
+  const svg = document.getElementById('board');
+  const NS = 'http://www.w3.org/2000/svg';
+  const S = 100;
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, attrs, parent) => { const n = document.createElementNS(NS, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); if (parent) parent.appendChild(n); return n; };
+
+  // 言語：?lang=en / ?lang=ja ＞ この端末で前に選んだ言語（全ゲーム共通）＞ ブラウザの言語
+  const LANG_KEY = 'yatara:lang';
+  let LANG = (() => {
+    try { const q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ja') return q; } catch (e) {}
+    try { const s = (localStorage.getItem(LANG_KEY) || '').replace(/"/g, ''); if (s === 'en' || s === 'ja') return s; } catch (e) {}
+    return /^ja\b/i.test(navigator.language || '') ? 'ja' : 'en';
+  })();
+  try { const q = new URLSearchParams(location.search).get('lang'); if (q === 'en' || q === 'ja') localStorage.setItem(LANG_KEY, q); } catch (e) {}
+  const L = (ja, en) => (LANG === 'en' ? en : ja);
+  const escHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
+  const pts = (n) => plural(n, 'point');
+  function applyStaticLang() {
+    document.documentElement.lang = LANG;
+    document.querySelectorAll('[data-en],[data-en-html]').forEach((n) => {
+      if (n.dataset.ja == null) n.dataset.ja = n.innerHTML;   // remember the Japanese once
+      n.innerHTML = LANG === 'en' ? (n.dataset.enHtml != null ? n.dataset.enHtml : escHtml(n.dataset.en)) : n.dataset.ja;
+    });
+    document.querySelectorAll('[data-en-attr]').forEach((n) => {
+      n.dataset.enAttr.split(';').forEach((pair) => {
+        const k = pair.indexOf(':'); if (k < 0) return;
+        const name = pair.slice(0, k).trim(), val = pair.slice(k + 1).trim(), keep = 'data-ja-' + name;
+        if (!n.hasAttribute(keep)) n.setAttribute(keep, n.getAttribute(name) || '');
+        n.setAttribute(name, LANG === 'en' ? val : n.getAttribute(keep));
+      });
+    });
+    const b = $('langBtn');
+    if (b) {
+      const label = LANG === 'en' ? '日本語' : 'EN', tip = LANG === 'en' ? '日本語に切り替え' : 'Switch to English';
+      b.textContent = label; b.lang = LANG === 'en' ? 'ja' : 'en';
+      b.setAttribute('aria-label', tip); b.title = tip;
+    }
+    setHead();
+  }
+  // 見出しの説明とタブの題名（+1のあり・なしで変わる）
+  function setHead() {
+    const plus = game ? game.plus : mode === 'plus';
+    const pre = TORUS ? L('上下・左右の端がつながった盤で遊ぶ6。', '6 on a board whose edges wrap around. ') : '';
+    $('subText').textContent = pre + (plus
+      ? L('マスを1つ+1してもいい。辺を1本引く。同じ数字だけの区画を囲い切った人がその合計をもらう。', 'Raise one cell by 1 if you like, then draw one edge. Close off a region where every cell shows the same number and you score its total.')
+      : L('辺を1本ずつ交互に引く。同じ数字だけの区画を囲い切った人がその合計をもらう。', 'Take turns drawing one edge. Close off a region where every cell shows the same number and you score its total.'));
+    const t = TORUS ? L('トーラス6', 'Torus 6') : '6';
+    document.title = plus ? t : t + L(' ノーマル', ' (Normal)');
+  }
+  // 記録係の答え（日本語）を英語に（部屋の案内は日本語と英語の両方を持つので、いつも英語を返す）
+  function srvErrEn(s) {
+    s = String(s || '');
+    if (/満員/.test(s)) return 'This room is full. Please choose another room name.';
+    if (/見つかりません/.test(s) && !/勝った対局/.test(s)) return 'Room not found (rooms disappear after 6 hours of no activity).';
+    if (/対局者ではありません/.test(s)) return 'You are not a player in this room.';
+    if (/まだ対局が始まっていません/.test(s)) return "The game hasn't started yet.";
+    if (/部屋の名前/.test(s)) return 'Please enter a room name.';
+    if (/名前を入力/.test(s)) return 'Please enter a name.';
+    if (/もう名前を登録/.test(s)) return 'A name is already registered for this game.';
+    if (/勝った対局が見つかりません/.test(s)) return "Couldn't find your winning game.";
+    if (/棋譜を確かめられません/.test(s)) return "Couldn't verify the game record.";
+    return 'Something went wrong. Please try again.';
+  }
+  // 殿堂の日付：日本語の書き方なら数字だけにする
+  const enDate = (d) => String(d == null ? '' : d).replace(/(\d+)年(\d+)月(\d+)日/, '$1-$2-$3').replace(/(\d+)月(\d+)日/, '$1/$2');
+
+  const posJa = (i) => `${Math.floor(i / 5) + 1}段目${i % 5 + 1}列目`;
+  const posEn = (i) => `row ${Math.floor(i / 5) + 1}, column ${i % 5 + 1}`;
+  const posName = (i) => L(posJa(i), posEn(i));
+  // まとめ記録係（オンライン対戦の部屋）。入口サイトの config.js から読む
+  const ROOM_URL = (window.YATARA && window.YATARA.recordUrl) || '';
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('yatara:' + k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } },
+    set(k, v) { try { localStorage.setItem('yatara:' + k, JSON.stringify(v)); } catch (_) {} },
+  };
+  const newId = () => { let s = ''; const a = 'abcdefghijkmnpqrstuvwxyz23456789'; for (let i = 0; i < 14; i++) s += a[(Math.random() * a.length) | 0]; return s; };
+  const DEVICE = store.get('device', null) || (() => { const d = newId(); store.set('device', d); return d; })();
+  let quiet = false;   // true while replaying a room's moves (no sounds)
+
+  // ---- worker ----
+  const workerSrc = document.getElementById('engine').textContent;
+  let worker = null, thinkId = 0;
+  function makeWorker() {
+    if (worker) worker.terminate();
+    worker = new Worker(URL.createObjectURL(new Blob([workerSrc], { type: 'text/javascript' })));
+    worker.onmessage = onAiMove;
+  }
+
+  // ---- board ----
+  // edges: 0..24 = right side of cell e, 25..49 = bottom side of cell e-25. On the plain board the outer ones are drawn from the start.
+  const EDGES = []; for (let e = 0; e < 50; e++) if (TORUS || (e < 25 ? e % 5 !== 4 : e - 25 < 20)) EDGES.push(e);
+  const M = TORUS ? 46 : 0;   // the faded margin that shows the cells across the seam
+  if (TORUS) {
+    const defs = el('defs', {}, svg), cp = el('clipPath', { id: 'seamClip' }, defs);
+    el('rect', { x: -M, y: -M, width: 5 * S + 2 * M, height: 5 * S + 2 * M, rx: 10 }, cp);
+  }
+  const gGhost = el('g', TORUS ? { class: 'ghosts', 'clip-path': 'url(#seamClip)' } : { class: 'ghosts' }, svg);
+  const gCells = el('g', {}, svg), gEdges = el('g', {}, svg), gTop = el('g', {}, svg);
+  const tile = [], tint = [], ring = [], halo = [], num = [], owner = [], fmark = [], chit = [], upmark = [];
+  for (let i = 0; i < 25; i++) {
+    const r = Math.floor(i / 5), c = i % 5, x = c * S, y = r * S;
+    tile.push(el('rect', { x: x + 2, y: y + 2, width: S - 4, height: S - 4, rx: 5, class: 'tile w' }, gCells));
+    tint.push(el('rect', { x: x + 2, y: y + 2, width: S - 4, height: S - 4, rx: 5, class: 'tint' }, gCells));
+    ring.push(el('rect', { x: x + 8, y: y + 8, width: S - 16, height: S - 16, rx: 6, class: 'ring' }, gCells));
+    halo.push(el('rect', { x: x + 4, y: y + 4, width: S - 8, height: S - 8, rx: 7, class: 'halo' }, gCells));
+    const t = el('text', { x: x + S / 2, y: y + S / 2 + 2, class: 'num w' }, gCells); num.push(t);
+    owner.push(el('text', { x: x + S - 12, y: y + S - 13, class: 'owner' }, gCells));
+    fmark.push(el('text', { x: x + 12, y: y + 24, class: 'flipmark' }, gCells));
+    upmark.push(el('text', { x: x + 11, y: y + S - 12, class: 'upmark' }, gCells));
+    const h = el('rect', { x: x + 14, y: y + 14, width: S - 28, height: S - 28, rx: 8, class: 'cellhit', tabindex: 0, role: 'button' }, gCells);
+    h.addEventListener('click', () => toggleInc(i));
+    h.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggleInc(i); } });
+    chit.push(h);
+  }
+  // torus: copies of the cells across the seam, faded, so you can see what touches what
+  const ghosts = [];
+  if (TORUS) for (let r = -1; r <= 5; r++) for (let c = -1; c <= 5; c++) {
+    if (r >= 0 && r <= 4 && c >= 0 && c <= 4) continue;
+    const src = ((r + 5) % 5) * 5 + (c + 5) % 5, x = c * S, y = r * S;
+    ghosts.push({ src,
+      tile: el('rect', { x: x + 2, y: y + 2, width: S - 4, height: S - 4, rx: 5, class: 'tile w' }, gGhost),
+      tint: el('rect', { x: x + 2, y: y + 2, width: S - 4, height: S - 4, rx: 5, class: 'tint' }, gGhost),
+      num: el('text', { x: c < 0 ? -M / 2 : c > 4 ? 5 * S + M / 2 : x + S / 2, y: (r < 0 ? -M / 2 : r > 4 ? 5 * S + M / 2 : y + S / 2) + 2, class: 'num w', style: 'font-size:30px' }, gGhost) });
+  }
+  const edgeLine = [], edgeHit = [];
+  function edgeSeg(e, copy) {
+    if (e < 25) { const r = Math.floor(e / 5), c = e % 5, x = copy ? 0 : (c + 1) * S; return [x, r * S, x, (r + 1) * S]; }
+    const a = e - 25, r = Math.floor(a / 5), c = a % 5, y = copy ? 0 : (r + 1) * S; return [c * S, y, (c + 1) * S, y];
+  }
+  for (const e of EDGES) {
+    const seam = TORUS && (e < 25 ? e % 5 === 4 : e - 25 >= 20);
+    edgeLine[e] = []; edgeHit[e] = [];
+    for (const copy of seam ? [false, true] : [false]) {
+      const [x1, y1, x2, y2] = edgeSeg(e, copy), horiz = y1 === y2, pad = 14;
+      const hit = el('line', horiz ? { x1: x1 + pad, y1, x2: x2 - pad, y2 } : { x1, y1: y1 + pad, x2, y2: y2 - pad }, gEdges);
+      hit.setAttribute('class', 'hit'); hit.setAttribute('tabindex', 0); hit.setAttribute('role', 'button');
+      const ln = el('line', horiz ? { x1: x1 + 4, y1, x2: x2 - 4, y2 } : { x1, y1: y1 + 4, x2, y2: y2 - 4 }, gEdges);
+      ln.setAttribute('class', 'edge');
+      hit.addEventListener('click', () => humanMove(e));
+      hit.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); humanMove(e); } });
+      edgeHit[e].push(hit); edgeLine[e].push(ln);
+    }
+  }
+  function labelBoard() {
+    chit.forEach((h, i) => h.setAttribute('aria-label', L(`${posName(i)}のマスを+1する`, `Raise the cell at ${posName(i)} by 1`)));
+    EDGES.forEach((e) => edgeHit[e].forEach((h) => h.setAttribute('aria-label', L('辺を引く', 'Draw this edge'))));
+  }
+  labelBoard();
+  if (TORUS) el('rect', { x: 0, y: 0, width: 5 * S, height: 5 * S, rx: 4, class: 'seam' }, gTop);
+  else el('rect', { x: 0, y: 0, width: 5 * S, height: 5 * S, rx: 8, class: 'frame' }, gTop);
+  for (let r = TORUS ? 0 : 1; r <= (TORUS ? 5 : 4); r++) for (let c = TORUS ? 0 : 1; c <= (TORUS ? 5 : 4); c++) el('circle', { cx: c * S, cy: r * S, r: 3.2, class: 'dot' }, gTop);
+
+  // ---- state ----
+  let game = null;
+  function level() { return $('lvNormal').checked ? 'normal' : $('lvStrong').checked ? 'strong' : 'max'; }
+  function oppName(lang) {
+    if (!game || !game.net) return 'AI';
+    const o = game.online, p = o && o.players.find(x => x.seat !== o.seat);
+    const en = (lang || LANG) === 'en';
+    if (p && p.nick) return en && p.nick === 'ゲスト' ? 'Guest' : p.nick;   // 記録係は名前なしの人を「ゲスト」にする
+    return en ? 'Opponent' : '相手';
+  }
+  const netPlaying = () => !!(game && game.online && game.online.status === 'playing');
+  const oppAway = () => !!(game && game.online && game.online.players.some(p => p.left && p.seat !== game.online.seat));
+  const canAct = () => !!game && !game.over && game.turn === 'you' && !game.thinking && (!game.net || netPlaying());
+  const makeBoard = () => sixMakeBoard(TORUS);
+
+  let mode = (location.hash === '#normal' || location.hash === '#noflip') ? 'normal' : 'plus';
+  function setMode(m) {
+    if (roomLocked()) { netNote('オンライン対戦中は変えられません。部屋を出てから変えてください。', "You can't change this during an online game. Leave the room first."); return; }
+    mode = m; try { history.replaceState(null, '', '#' + m); } catch (_) {} newGame();
+  }
+  // rv: room view from the record keeper (online game); info: { key, room }
+  function newGame(rv, info) {
+    if (!rv && game && game.online) leaveRoom(true);
+    noteText = '';
+    if ($('entryName')) { $('entryName').disabled = false; $('entryName').value = ''; $('entryBtn').disabled = false; }
+    const net = !!rv || $('oppNet').checked;
+    if (rv) { mode = rv.variant === 'normal' ? 'normal' : 'plus'; try { history.replaceState(null, '', '#' + mode); } catch (_) {} }
+    const board = rv && /^[1-5]{25}$/.test(rv.setup || '') ? rv.setup.split('').map(Number) : makeBoard();
+    thinkId++;
+    const plus = mode === 'plus', noFlip = !plus;
+    RULES = sixRules(TORUS, plus, board);
+    document.body.classList.toggle('nf', noFlip); document.body.classList.toggle('ff', !noFlip);
+    $('modeFlip').setAttribute('aria-pressed', String(!noFlip)); $('modeNoFlip').setAttribute('aria-pressed', String(noFlip));
+    const first = net ? (rv && rv.seat === 2 ? 'ai' : 'you') : ($('firstAi').checked ? 'ai' : 'you');
+    game = {
+      plus, st: RULES.initial(), moves: [], gameId: Math.random().toString(36).slice(2, 12) + Date.now().toString(36), board0: board.slice(), firstWho: first, ranked: false, turn: first, level: net ? 'online' : level(),
+      net, online: rv ? { key: info.key, room: info.room, seat: rv.seat, status: rv.status, players: rv.players, applied: 0 } : null,
+      score: { you: 0, ai: 0 }, edgeOwner: new Array(50).fill(null), cellOwner: new Array(25).fill(null),
+      last: -1, lastFlip: -1, lastWho: null, flashCap: 0, pending: -1, history: [], over: false, thinking: false, read: null, lastText: '', lastTextEn: '',
+    };
+    setHead();
+    game.ranked = !net && !!RECORD_URL && game.level === 'max';
+    $('entry').hidden = true;
+    makeWorker();
+    render();
+    if (!net && game.turn === 'ai') aiTurn();
+  }
+  function snap() {
+    return JSON.stringify({ st: game.st, turn: game.turn, score: game.score, edgeOwner: game.edgeOwner, cellOwner: game.cellOwner, last: game.last, lastFlip: game.lastFlip, lastWho: game.lastWho, over: game.over, lastText: game.lastText, lastTextEn: game.lastTextEn });
+  }
+  function play(flip, e, who) {
+    const r = RULES.applyTurn(game.st, flip, e);
+    if (!r) return null;
+    game.history.push({ snap: snap(), who });
+    game.st = { Ho: r.Ho, Vo: r.Vo, U: r.U, V: r.V };
+    if (e >= 0) game.edgeOwner[e] = who;
+    game.last = e; game.lastFlip = flip; game.lastWho = who; game.lastCap = r.cap; game.flashCap = r.cap; game.pending = -1;
+    for (let i = 0; i < 25; i++) if ((r.cap >>> i) & 1) game.cellOwner[i] = who;
+    game.score[who] += r.gain;
+    // 直前の手の説明：日本語と英語の両方を持っておく（言語を切り替えても出し直せるように）
+    const name = who === 'you' ? 'あなた' : oppName('ja');
+    const fl = flip >= 0 ? `${posJa(flip)}を+1して` : '';
+    game.lastText = e >= 0 ? `${name}：${fl}辺を引いた` + (r.gain ? `。${r.gain}点獲得` : '') : `${name}：${posJa(flip)}を+1して最後の区画を取った。${r.gain}点獲得`;
+    const nameEn = who === 'you' ? 'You' : oppName('en'), got = r.gain ? ` Scored ${pts(r.gain)}.` : '';
+    game.lastTextEn = e < 0 ? `${nameEn} raised ${posEn(flip)} by 1 and took the last region.${got}`
+      : flip >= 0 ? `${nameEn} raised ${posEn(flip)} by 1 and drew an edge.${got}`
+      : `${nameEn} drew an edge.${got}`;
+    if (game.st.U === 0) game.over = true; else game.turn = who === 'you' ? 'ai' : 'you';
+    sound(who, flip, e, r.gain);
+    game.moves.push([who === 'you' ? 0 : 1, flip, e]);
+    if (game.over && game.online) game.online.status = 'over';
+    if (game.over) onGameOver();
+    return r;
+  }
+  function toggleInc(i) {
+    if (game && !game.plus) return;
+    if (!canAct()) return;
+    if (!((game.st.U >>> i) & 1)) return;
+    game.pending = game.pending === i ? -1 : i;
+    render();
+  }
+  function incPreview(st, c) {
+    const V = st.V.slice(); V[c]++;
+    const R = RULES.flood(1 << c, st.Ho, st.Vo, st.U);
+    return RULES.mono(R, V) ? { V, U: st.U & ~R, cap: R, gain: RULES.sum(R, V) } : { V, U: st.U, cap: 0, gain: 0 };
+  }
+  function humanMove(e) {
+    if (!canAct()) return;
+    const flip = game.pending;
+    if (!play(flip, e, 'you')) return;
+    render();
+    if (game.net) { sendRemote([flip, e], game.over); return; }
+    if (!game.over) aiTurn();
+  }
+  function aiTurn() {
+    game.thinking = true; render();
+    const id = ++thinkId;
+    game.thinkStart = Date.now();
+    setTimeout(() => worker.postMessage({ type: 'think', id, st: game.st, level: game.level, plus: game.plus }), 30);
+  }
+  function onAiMove(ev) {
+    const m = ev.data;
+    if (m.id !== thinkId || !game || game.over || game.net) return;
+    const wait = 1000 - (Date.now() - (game.thinkStart || 0));
+    if (wait > 0) { setTimeout(() => onAiMove(ev), wait); game.thinkStart = 0; return; }
+    game.thinking = false;
+    game.read = { value: m.value, exact: m.exact, depth: m.depth, base: game.score.ai - game.score.you, level: game.level };
+    play(m.inc, m.edge, 'ai');
+    render();
+  }
+  function undo() {
+    if (!game || game.thinking || game.ranked || game.net) return;
+    let i = game.history.length - 1;
+    while (i >= 0 && game.history[i].who !== 'you') i--;
+    if (i < 0) return;
+    const s = JSON.parse(game.history[i].snap);
+    game.history.length = i;
+    Object.assign(game, s); game.read = null; game.pending = -1; game.flashCap = 0;
+    render();
+  }
+
+  // ---- records (the shared record keeper) ----
+  async function api(body) {
+    const opt = body ? { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) } : undefined;
+    const r = await fetch(body ? RECORD_URL : `${RECORD_URL}${RECORD_URL.includes('?') ? '&' : '?'}game=${GAME_KEY}&t=${Date.now()}`, opt);
+    return r.json();
+  }
+  const dateOf = (t) => { const d = new Date(t || 0); return t ? L(`${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`, `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`) : ''; };
+  let hallData = null, hallError = false;   // 言語を切り替えたときに殿堂を描き直すため
+  function showSummary(d) {
+    if (!d || !d.stats) return;
+    hallData = d; hallError = false;
+    const put = (k, idRate, idN) => {
+      const s = d.stats[k] || { games: 0, wins: 0, draws: 0 };
+      $(idRate).innerHTML = s.games ? `${(100 * s.wins / s.games).toFixed(1)}<small>%</small>` : '–';
+      $(idN).textContent = s.games ? L(`${s.games}局中 ${s.wins}勝` + (s.draws ? `・${s.draws}分` : ''), `${plural(s.wins, 'win')} in ${plural(s.games, 'game')}` + (s.draws ? `, ${plural(s.draws, 'draw')}` : '')) : L('まだ挑戦者がいません', 'No challengers yet');
+    };
+    put('plus', 'rateFlip', 'nFlip'); put('normal', 'rateNo', 'nNo');
+    const ol = $('champs'); ol.textContent = '';
+    const C = d.champions || {};
+    const list = [...(C.plus || []).map(c => ({ ...c, v: 'plus' })), ...(C.normal || []).map(c => ({ ...c, v: 'normal' }))].sort((a, b) => b.t - a.t);
+    if (!list.length) { const li = document.createElement('li'); const sp = document.createElement('span'); sp.className = 'empty'; sp.textContent = L('まだ誰も勝っていません。最初の1人になろう。', 'Nobody has won yet. Be the first!'); li.appendChild(sp); ol.appendChild(li); return; }
+    list.forEach((c, k) => {
+      const you = c.side === 1 ? c.b : c.w, ai = c.side === 1 ? c.w : c.b;
+      const li = document.createElement('li');
+      const no = document.createElement('span'); no.className = 'no'; no.textContent = (list.length - k) + '.';
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = c.name;
+      const meta = document.createElement('span'); meta.className = 'meta'; meta.textContent = L(`${c.v === 'normal' ? 'ノーマル' : '+1あり'}　${you}対${ai}　${dateOf(c.t)}`, `${c.v === 'normal' ? 'Normal' : '+1 rule'} · ${you}–${ai} · ${dateOf(c.t)}`);
+      li.append(no, nm, meta); ol.appendChild(li);
+    });
+  }
+  async function loadSummary() {
+    if (!RECORD_URL) return;
+    try { showSummary(await api()); } catch (_) { hallError = true; showHallError(); }
+  }
+  function showHallError() { $('champs').innerHTML = `<li><span class="empty">${L('記録を読み込めませんでした。', "Couldn't load the records.")}</span></li>`; }
+  let oldData = null;
+  function showOld() {
+    const ol = $('oldChamps'); if (!oldData) return; ol.textContent = '';
+    (oldData.champions || []).forEach((c, k, list) => {
+      const li = document.createElement('li');
+      const no = document.createElement('span'); no.className = 'no'; no.textContent = (list.length - k) + '.';
+      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = c.name;
+      const meta = document.createElement('span'); meta.className = 'meta'; meta.textContent = L(`${c.mode === 'noflip' ? '裏返しなし' : '裏返しあり'}　${c.you}対${c.ai}　${c.date}`, `${c.mode === 'noflip' ? 'No flips' : 'With flips'} · ${c.you}–${c.ai} · ${enDate(c.date)}`);
+      li.append(no, nm, meta); ol.appendChild(li);
+    });
+  }
+  async function loadOld() {
+    if (!OLD_RECORD_URL) return;
+    try { const r = await fetch(OLD_RECORD_URL + '?t=' + Date.now()); oldData = await r.json(); if (oldData && oldData.champions && oldData.champions.length) { $('oldHall').hidden = false; showOld(); } } catch (_) {}
+  }
+  function renderHall() { if (hallData) showSummary(hallData); else if (hallError) showHallError(); showOld(); }
+  // 登録フォームの案内（日本語と英語を持っておく）
+  let entryMsgPair = null;
+  function entryMsg(ja, en) { entryMsgPair = [ja, en]; $('entryMsg').textContent = L(ja, en); }
+  async function onGameOver() {
+    if (!game.ranked) return;
+    const y = game.score.you, a = game.score.ai;
+    const result = y > a ? 'win' : y < a ? 'lose' : 'draw';
+    const g = game;
+    let ok = false;
+    try {
+      const j = await api({ type: 'result', game: GAME_KEY, gameId: g.gameId, device: DEVICE, variant: g.plus ? 'plus' : 'normal', side: g.firstWho === 'you' ? 1 : -1,
+        moves: g.moves.map(([, inc, e]) => (inc + 1) * 64 + (e + 1)), setup: g.board0.join('') });
+      if (j && j.summary) showSummary(j.summary);
+      ok = !!(j && j.ok);
+    } catch (_) {}
+    if (result === 'win' && ok && game === g) { $('entry').hidden = false; entryMsg('', ''); setTimeout(() => $('entryName').focus(), 50); }
+  }
+  $('entry').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const name = $('entryName').value.trim();
+    if (!name) { entryMsg('名前を入れてください。', 'Please enter a name.'); return; }
+    $('entryBtn').disabled = true; entryMsg('登録しています…', 'Saving…');
+    try {
+      const d = await api({ type: 'champion', game: GAME_KEY, gameId: game.gameId, device: DEVICE, name });
+      if (d.ok) { showSummary(d.summary); entryMsg('殿堂に登録しました。おめでとうございます！', "You're in the hall of fame. Congratulations!"); $('entryName').disabled = true; }
+      else { if (/もう名前を登録/.test(d.error || '')) entryMsg('この対局はもう登録済みです。', 'This game is already registered.'); else entryMsg('登録できませんでした。時間をおいてもう一度試してください。', "Couldn't save your name. Please try again later."); $('entryBtn').disabled = false; }
+    } catch (_) { entryMsg('通信できませんでした。もう一度試してください。', "Couldn't connect. Please try again."); $('entryBtn').disabled = false; }
+  });
+  if (RECORD_URL) { $('hall').hidden = false; loadSummary(); loadOld(); }
+
+  // ---- sound ----
+  let actx = null;
+  function audio() {
+    if (!$('sound').checked) return null;
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+    } catch (_) { return null; }
+    return actx;
+  }
+  document.addEventListener('pointerdown', () => audio(), { capture: true });
+  function tone(ctx, t, freq, dur, type, gain, freqEnd) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (freqEnd) o.frequency.exponentialRampToValueAtTime(freqEnd, t + dur);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function tick(ctx, t, bright) {
+    // short filtered noise: a pen stroke on paper
+    const len = Math.floor(ctx.sampleRate * 0.06), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    src.buffer = buf; f.type = 'bandpass'; f.frequency.value = bright; f.Q.value = 1.2; g.gain.value = 0.5;
+    src.connect(f).connect(g).connect(ctx.destination); src.start(t);
+  }
+  function sound(who, flip, e, gain) {
+    if (quiet) return;
+    const ctx = audio(); if (!ctx) return;
+    const t = ctx.currentTime + 0.01;
+    let at = t;
+    if (flip >= 0) { tone(ctx, at, 280, 0.14, 'triangle', 0.18, 760); at += 0.13; }
+    if (e >= 0) { tick(ctx, at, who === 'you' ? 2600 : 1700); tone(ctx, at, who === 'you' ? 660 : 440, 0.09, 'sine', 0.22); }
+    if (gain > 0) {
+      const base = who === 'you' ? 523.25 : 392.0; const steps = [1, 1.25, 1.5, 2, 2.5];
+      const n = Math.min(5, 2 + Math.floor(gain / 6));
+      for (let k = 0; k < n; k++) tone(ctx, at + 0.09 + k * 0.075, base * steps[k], 0.35, 'sine', 0.16);
+    }
+    if (game.over) {
+      const win = game.score.you > game.score.ai, draw = game.score.you === game.score.ai;
+      const seq = draw ? [440, 440] : win ? [523.25, 659.25, 783.99, 1046.5] : [392, 349.23, 311.13, 261.63];
+      seq.forEach((f, k) => tone(ctx, at + 0.6 + k * 0.16, f, 0.45, 'triangle', 0.18));
+    }
+  }
+
+  // ---- render ----
+  function render() {
+    const st = game.st;
+    const myTurn = canAct();
+    let V = st.V, Uv = st.U, flipCap = 0, flipGain = 0;
+    if (myTurn && game.pending >= 0) {
+      const pv = incPreview(st, game.pending);
+      V = pv.V; Uv = pv.U; flipCap = pv.cap; flipGain = pv.gain;
+    }
+    for (const e of EDGES) {
+      const o = game.edgeOwner[e];
+      const legal = RULES.edgeOpen({ Ho: st.Ho, Vo: st.Vo, U: Uv }, e);
+      let cls = 'edge';
+      if (o) cls += ' drawn ' + o; else if (!legal) cls += ' dead';
+      if (e === game.last && o) cls += ' last';
+      edgeLine[e].forEach(l => l.setAttribute('class', cls));
+      edgeHit[e].forEach(h => { h.style.display = legal ? '' : 'none'; });
+    }
+    for (let i = 0; i < 25; i++) {
+      const up = V[i] - game.board0[i], black = 0;
+      const o = game.cellOwner[i];
+      tile[i].setAttribute('class', 'tile w' + (up ? ' up' : ''));
+      num[i].setAttribute('class', 'num w');
+      num[i].textContent = V[i];
+      upmark[i].textContent = up ? `+${up}` : '';
+      const oo = o || ((flipCap >>> i) & 1 ? 'you' : null);
+      tint[i].setAttribute('class', 'tint' + (oo && !black ? ' ' + oo : ''));
+      const pend = myTurn && i === game.pending;
+      ring[i].setAttribute('class', 'ring' + (pend ? ' pending' : oo ? ' ' + oo : ''));
+      owner[i].setAttribute('class', 'owner' + (o ? ' ' + o : ''));
+      owner[i].textContent = o === 'you' ? L('あなた', 'You') : o === 'ai' ? (game.net ? L('相手', 'Opp') : 'AI') : '';
+      fmark[i].textContent = '';
+      chit[i].style.display = game.plus && ((st.U >>> i) & 1) ? '' : 'none';
+      halo[i].setAttribute('class', 'halo' + (i === game.lastFlip && game.lastWho && !pend ? ' ' + game.lastWho : ''));
+      if ((game.flashCap >>> i) & 1) { tint[i].classList.remove('flash'); void tint[i].getBoundingClientRect(); tint[i].classList.add('flash'); }
+    }
+    game.flashCap = 0;
+    for (const g of ghosts) {
+      g.tile.setAttribute('class', tile[g.src].getAttribute('class'));
+      g.tint.setAttribute('class', tint[g.src].getAttribute('class').replace(' flash', ''));
+      g.num.textContent = num[g.src].textContent;
+    }
+    $('ptYou').textContent = game.score.you; $('ptAi').textContent = game.score.ai;
+    $('whoAi').textContent = oppName(); $('fsAiName').textContent = oppName();
+    $('fsYou').textContent = game.score.you; $('fsAi').textContent = game.score.ai;
+    $('scYou').classList.toggle('turn', !game.over && game.turn === 'you');
+    $('scAi').classList.toggle('turn', !game.over && game.turn === 'ai');
+    svg.classList.toggle('board-off', !myTurn);
+    let html, plain;
+    if (game.over) {
+      const y = game.score.you, a = game.score.ai;
+      const w = y > a ? 'you' : y < a ? 'ai' : '';
+      plain = w === 'you' ? L('あなたの勝ち', 'You win') : w === 'ai' ? L(`${oppName()}の勝ち`, `${oppName()} wins`) : L('引き分け', 'Draw');
+      html = `<span class="result ${w}">${escHtml(plain)}${L('　', ' ')}${y}${L(' 対 ', '–')}${a}</span>`;
+      plain += L(`（${y} 対 ${a}）`, ` (${y}–${a})`);
+    } else if (game.net && !netPlaying()) {
+      plain = !game.online ? (ROOM_URL ? L('部屋に入ると対局が始まります。', 'The game starts when you join a room.') : L('オンライン対戦は準備中です。', 'Online play is not available yet.')) : game.online.status === 'waiting' ? L('相手が部屋に入るのを待っています…', 'Waiting for your opponent to join…') : L('対局は終わりました。', 'The game is over.');
+      html = escHtml(plain);
+    } else if (game.thinking) {
+      plain = L('AIが考えています…', 'The AI is thinking…'); html = plain;
+    } else if (game.net && game.turn === 'ai') {
+      plain = oppAway() ? L(`${oppName()}さんが部屋を出ています。`, `${oppName()} has left the room.`) : L(`${oppName()}の番です…`, `${oppName()}'s turn…`); html = escHtml(plain);
+    } else {
+      plain = game.pending >= 0 ? (Uv === 0 ? L('「+1して手番を終える」で確定します。', 'Press “+1 and end turn” to confirm.') : L('引く辺をクリックすると手番が確定します。', 'Click an edge to draw it and finish your turn.')) : (!game.plus ? L('引きたい辺をクリック。', 'Click an edge to draw it.') : L('+1するマスを選ぶか（任意）、そのまま引く辺をクリック。', 'Pick a cell to raise by 1 (optional), or just click an edge to draw.'));
+      html = L('<b>あなたの番</b>　', '<b>Your turn.</b> ') + escHtml(plain);
+    }
+    const lastT = L(game.lastText, game.lastTextEn);
+    $('status').innerHTML = html; $('fsStatus').textContent = (lastT ? lastT + L('　', '  ') : '') + plain;
+    $('flipbar').hidden = !(myTurn && game.pending >= 0);
+    if (myTurn && game.pending >= 0) { const v = st.V[game.pending], nv = v + 1; $('flipchip').textContent = L(`${posName(game.pending)}を+1：${v} → ${nv}` + (flipGain ? `（この区画を取って +${flipGain}点）` : ''), `Raise ${posName(game.pending)}: ${v} → ${nv}` + (flipGain ? ` (takes this region, +${pts(flipGain)})` : '')); }
+    $('flipEnd').hidden = !(myTurn && game.pending >= 0 && Uv === 0);
+    $('lastmove').textContent = lastT;
+    const rd = $('read');
+    rd.hidden = !$('showRead').checked && !game.net;
+    const lvName = L({ normal: '普通', strong: 'まあまあ強い', max: '最強' }, { normal: 'Normal', strong: 'Fairly strong', max: 'Strongest' })[game.level];
+    if (game.net) rd.textContent = game.online ? L(`オンライン対戦：部屋「${game.online.room}」・あなたは${game.online.seat === 1 ? '先手' : '後手'}`, `Online game · room “${game.online.room}” · you play ${game.online.seat === 1 ? 'first' : 'second'}`) : L('オンライン対戦', 'Online game');
+    else if (game.read && game.read.level === 'max') {
+      const fin = game.read.base + game.read.value;
+      const lead = fin > 0 ? L(`AIが${fin}点差で勝つ`, `the AI wins by ${pts(fin)}`) : fin < 0 ? L(`あなたが${-fin}点差で勝つ`, `you win by ${pts(-fin)}`) : L('引き分け', "it's a draw");
+      rd.textContent = game.read.exact ? L(`AI（${lvName}）の読み：最後まで読み切りました。お互い最善なら${lead}。`, `AI (${lvName}) analysis: solved to the end. With best play from both sides, ${lead}.`) : L(`AI（${lvName}）の読み：${game.read.depth}手先まで探索。`, `AI (${lvName}) analysis: searched ${game.read.depth} moves ahead.`);
+    } else rd.textContent = L(`AIの強さ：${lvName}`, `AI strength: ${lvName}`);
+    const canUndo = !game.thinking && !game.ranked && !game.net && game.history.some(h => h.who === 'you');
+    renderNet();
+    $('undoBtn').disabled = !canUndo; $('fsUndo').disabled = !canUndo;
+  }
+
+  // ---- online rooms (through the shared record keeper, by polling) ----
+  let pollTimer = 0;
+  const roomLocked = () => !!(game && game.online && game.online.status !== 'over' && !game.over && !oppAway());
+  let noteText = '';   // a message that stays until the room changes (errors, "left the room", ...)
+  let noteEn = '';     // the same message in English
+  function netNote(msg, en) { noteText = msg; noteEn = en == null ? msg : en; renderNet(); }
+  function renderNet() {
+    const on = $('oppNet').checked;
+    $('onlineBox').hidden = !on; $('aiOpts').hidden = on; $('showRead').closest('label').hidden = on;
+    const o = game && game.online;
+    $('joinBtn').disabled = !ROOM_URL || roomLocked() || joining;
+    $('leaveBtn').disabled = !o;
+    $('undoBtn').hidden = !!(game && game.net); $('fsUndo').hidden = !!(game && game.net);
+    $('shuffleBtn').disabled = roomLocked();
+    if (!on) return;
+    const el = $('onlineStatus');
+    let msg, hl = false;
+    if (noteText) msg = L(noteText, noteEn);
+    else if (!ROOM_URL) msg = L('オンライン対戦は準備中です（記録係のURLが入っていません）。', 'Online play is not set up yet (no record keeper URL).');
+    else if (!o) msg = L('同じ部屋の名前を入れた2人で対戦できます。先に入った人が先手で、盤面と+1のあり・なしも先に入った人の設定になります。', 'Two players who enter the same room name play each other. Whoever joins first moves first, and their board and +1 setting are used.');
+    else if (o.status === 'waiting') { msg = L(`部屋「${o.room}」で相手を待っています。相手にこの部屋の名前を伝えてください。あなたは先手です。`, `Waiting for an opponent in room “${o.room}”. Tell them the room name. You move first.`); hl = true; }
+    else if (o.status === 'playing' && oppAway() && !game.over) msg = L(`部屋「${o.room}」の相手が部屋を出ました。相手が入り直すと続きから打てます。新しい相手と始めるときは、もう一度「部屋に入る」を押してください。`, `Your opponent left room “${o.room}”. If they come back, you can carry on where you left off. To start with someone new, press “Join room” again.`);
+    else if (o.status === 'playing' && !game.over) { msg = L(`部屋「${o.room}」で ${oppName()} さんと対局中。あなたは${o.seat === 1 ? '先手' : '後手'}です。`, `Playing ${oppName()} in room “${o.room}”. You move ${o.seat === 1 ? 'first' : 'second'}.`); hl = true; }
+    else msg = L(`部屋「${o.room}」の対局が終わりました。もう一局するときは、2人とも「部屋に入る」を押してください。`, `The game in room “${o.room}” is over. To play again, both of you press “Join room”.`);
+    if (el.textContent !== msg) el.textContent = msg;
+    el.classList.toggle('on', hl);
+  }
+  async function roomApi(body) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
+    try {
+      const r = body
+        ? await fetch(ROOM_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctl.signal })
+        : await fetch(ROOM_URL, { signal: ctl.signal });
+      return await r.json();
+    } finally { clearTimeout(timer); }
+  }
+  let joining = false;
+  async function joinRoom() {
+    const room = $('roomName').value.trim(), nick = $('nickName').value.trim();
+    if (!ROOM_URL) return;
+    if (!room) { netNote('部屋の名前を入れてください。', 'Please enter a room name.'); $('roomName').focus(); return; }
+    store.set('lastName', nick || store.get('lastName', '')); store.set(GAME_KEY + ':room', room);
+    const ended = !!(game && game.online && game.online.room === room && (game.over || oppAway()));
+    joining = true; netNote('部屋に入っています…', 'Joining the room…');
+    try {
+      const j = await roomApi({ type: 'room_join', game: GAME_KEY, room, variant: mode, setup: makeBoard().join(''), device: DEVICE, nick, ended });
+      joining = false;
+      if (!j.ok) { render(); netNote(j.error || '入れませんでした。', j.error ? srvErrEn(j.error) : "Couldn't join the room."); return; }
+      noteText = '';
+      newGame(j.room, { key: j.key, room });
+      syncRoom(j.room);
+      schedulePoll(400);
+      render();
+    } catch (_) { joining = false; render(); netNote('つながりませんでした。少し待ってからもう一度押してください。', "Couldn't connect. Wait a moment and try again."); }
+  }
+  function syncRoom(rv) {
+    const o = game && game.online; if (!o) return;
+    if (!rv.seat) { o.status = 'over'; render(); netNote('この部屋では新しい対局が始まりました。入るときはもう一度「部屋に入る」を押してください。', 'A new game has started in this room. To join it, press “Join room” again.'); return; }
+    // an older answer that arrives after a newer one (a poll crossing our own move) is ignored
+    if (o.v && rv.v < o.v) return;
+    o.v = rv.v;
+    if (rv.status !== o.status) noteText = '';
+    o.status = rv.status; o.players = rv.players;
+    quiet = rv.moves.length - o.applied > 1;
+    try {
+      while (o.applied < rv.moves.length) {
+        const mv = rv.moves[o.applied];
+        if (o.applied < game.moves.length) { o.applied++; continue; }   // already on our board
+        o.applied++;
+        if (game.over || !Array.isArray(mv.m)) continue;
+        if (!play(mv.m[0], mv.m[1], mv.s === o.seat ? 'you' : 'ai')) { netNote('相手の手を読み込めませんでした。部屋に入り直してください。', "Couldn't load your opponent's move. Please join the room again."); break; }
+      }
+    } finally { quiet = false; }
+    if (game.over) o.status = 'over';
+    render();
+  }
+  function schedulePoll(ms) {
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(async () => {
+      const g = game, o = g && g.online;
+      if (!o || o.status === 'over') return;
+      try {
+        const res = await fetch(`${ROOM_URL}${ROOM_URL.includes('?') ? '&' : '?'}type=room&key=${encodeURIComponent(o.key)}&device=${DEVICE}&t=${Date.now()}`);
+        const j = await res.json();
+        if (g !== game) return;
+        if (j.ok) syncRoom(j.room); else { o.status = 'over'; render(); netNote(j.error || '部屋が見つかりません。', j.error ? srvErrEn(j.error) : 'Room not found.'); return; }
+      } catch (_) {}
+      if (g !== game || !g.online) return;
+      schedulePoll(g.turn === 'ai' ? 1500 : g.online.status === 'waiting' ? 2500 : 4000);
+    }, ms);
+  }
+  async function sendRemote(move, over) {
+    const g = game, o = g && g.online; if (!o) return;
+    const idx = g.moves.length - 1;
+    for (let tries = 0; tries < 5; tries++) {
+      try {
+        const j = await roomApi({ type: 'room_move', key: o.key, device: DEVICE, idx, move, over: !!over });
+        if (g !== game) return;
+        if (j.ok) { if (noteText.startsWith('通信')) noteText = ''; syncRoom(j.room); }
+        else if (j.conflict && j.room) { newGame(j.room, { key: o.key, room: o.room }); syncRoom(j.room); netNote('局面を部屋に合わせ直しました。', 'Re-synced the board with the room.'); }
+        else netNote(j.error || '手を送れませんでした。', j.error ? srvErrEn(j.error) : "Couldn't send your move.");
+        break;
+      } catch (_) {
+        if (g !== game) return;
+        netNote('通信が不安定です。手を送り直しています…', 'Connection is unstable. Resending your move…');
+        await new Promise(r => setTimeout(r, 1500 * (tries + 1)));
+      }
+    }
+    if (g === game) schedulePoll(800);
+  }
+  async function leaveRoom(silent) {
+    const o = game && game.online; if (!o) return;
+    clearTimeout(pollTimer);
+    game.online = null;
+    try { await roomApi({ type: 'room_leave', key: o.key, device: DEVICE }); } catch (_) {}
+    if (!silent) { render(); netNote('部屋を出ました。', 'You left the room.'); }
+  }
+  function onOppChange() {
+    if ($('oppAi').checked && game && game.net) { newGame(); return; }
+    if ($('oppNet').checked && (!game.moves.length || game.over)) { newGame(); return; }
+    render();
+  }
+
+  // ---- full screen ----
+  function enterFs() {
+    document.body.classList.add('focus');
+    const p = document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen() : null;
+    if (p && p.catch) p.catch(() => {});
+  }
+  function exitFs() {
+    document.body.classList.remove('focus');
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+  }
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) document.body.classList.remove('focus'); });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && document.body.classList.contains('focus')) exitFs(); });
+
+  $('newBtn').addEventListener('click', () => newGame());
+  $('oppAi').addEventListener('change', onOppChange);
+  $('oppNet').addEventListener('change', onOppChange);
+  $('joinBtn').addEventListener('click', joinRoom);
+  $('leaveBtn').addEventListener('click', () => leaveRoom(false));
+  $('roomName').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') joinRoom(); });
+  $('roomName').value = store.get(GAME_KEY + ':room', '');
+  $('nickName').value = store.get('lastName', '');
+  window.addEventListener('pagehide', () => { const o = game && game.online; if (o && navigator.sendBeacon) navigator.sendBeacon(ROOM_URL, JSON.stringify({ type: 'room_leave', key: o.key, device: DEVICE })); });
+  $('modeFlip').addEventListener('click', () => setMode('plus'));
+  $('modeNoFlip').addEventListener('click', () => setMode('normal'));
+  $('shuffleBtn').addEventListener('click', () => { if (roomLocked()) return; newGame(); });
+  $('undoBtn').addEventListener('click', undo);
+  $('fsUndo').addEventListener('click', undo);
+  $('fsBtn').addEventListener('click', enterFs);
+  $('fsExit').addEventListener('click', exitFs);
+  $('flipEnd').addEventListener('click', () => humanMove(-1));
+  $('flipCancel').addEventListener('click', () => { if (game) { game.pending = -1; render(); } });
+  $('showRead').addEventListener('change', render);
+  function setLang(l) {
+    LANG = l === 'en' ? 'en' : 'ja';
+    try { localStorage.setItem(LANG_KEY, LANG); } catch (e) {}
+    applyStaticLang();
+    labelBoard();
+    if (game) render();
+    renderHall();
+    if (entryMsgPair) $('entryMsg').textContent = L(entryMsgPair[0], entryMsgPair[1]);
+  }
+  $('langBtn').addEventListener('click', () => setLang(LANG === 'en' ? 'ja' : 'en'));
+  applyStaticLang();
+  newGame();
+})();
+</script>
+
+</body>
+</html>
