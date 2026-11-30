@@ -149,7 +149,7 @@ html[lang="en"] .toast{white-space:normal;width:max-content;text-align:center;li
 .cell.pick::after{content:"";position:absolute;inset:14%;border-radius:50%;box-shadow:0 0 0 3px #3ee08f}
 .cell.lastt::after{content:"";position:absolute;inset:10%;border-radius:50%;box-shadow:0 0 0 2px var(--gold)}
 .layers.single{grid-template-columns:1fr}
-.row[hidden]{display:none!important}
+.row[hidden],.mapsec[hidden]{display:none!important}
 .layers.single .layer-name{display:none}
 .status small{display:block;color:var(--muted);font-size:12.5px;font-family:var(--f-mono)}
 .status .chk{color:var(--check)}
@@ -769,7 +769,7 @@ const GAME = ((DIM) => {
     engineName: `((T) => createKyouen(${DIM}))`, engineSource: createKyouen.toString(), create: () => createKyouen(DIM),
     variants: [{ key: 'std', T: 0, name: () => FLAT ? L('共円 11×11', 'Kyōen 11×11') : L('共球 5×5×5', 'Kyōkyū 5×5×5'), tag: null }],
     W, H, D, KING: 99, placement: true, CALL: E0.CALL, NEED, ponder: false,
-    view: FLAT ? { elev: 1.0, halfW: 7.0, halfH: 7.1, spacing: 1, stoneHex: 0x23272e, lineHex: 0x6b4a22, callHex: 0x3ee08f }
+    view: FLAT ? { elev: 1.32, halfW: 7.0, halfH: 7.3, spacing: 1, stoneHex: 0x23272e, lineHex: 0x6b4a22, callHex: 0x3ee08f }
       : { elev: 0.45, halfW: 4.7, halfH: 4.9, spacing: 1.25, stoneHex: 0x2b3038, lineHex: 0x9fb3c8, callHex: 0x3ee08f },
     light: { sky: 0xf6efe4, ground: 0x2a2219 },
     accentHex: 0x4fb3ff, lastHex: 0xf2c14e, capLift: 0,
@@ -1372,7 +1372,7 @@ const layerEls = [];
     }
   }
 })();
-if (D === 1) netEl.classList.add('single');
+if (D === 1) { netEl.classList.add('single'); const ms = netEl.closest('.mapsec'); if (ms) ms.hidden = true; }   // a flat game: the big board is enough
 let netView = 0;
 function mapNet() {   // the second player sees every layer turned half round
   const side = viewSide(), flip = GAME.flipFor(side);
