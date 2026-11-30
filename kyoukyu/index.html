@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="5つの石が同じ球面に乗ったら、相手に指摘されてアウト。6×6×6の立体で遊ぶ共球。CPU3段階・2人対戦・オンライン対戦。">
+<meta name="description" content="5つの石が同じ球面に乗ったら、相手に指摘されてアウト。5×5×5の立体で遊ぶ共球。CPU3段階・2人対戦・オンライン対戦。">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>共球</title>
 <script>document.documentElement.dataset.theme = 'dark';   // these games are always shown in their dark colors</script>
@@ -444,11 +444,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-// 共円 (dim 2: 11×11 points, 4 stones on one circle or line) and 共球 (dim 3: 6×6×6 points, 5 stones on one sphere or plane).
+// 共円 (dim 2: 11×11 points, 4 stones on one circle or line) and 共球 (dim 3: 5×5×5 points, 5 stones on one sphere or plane).
 // Both players place the same stones in turn. Right after the opponent places a stone, you may call out ("指摘") a
 // 共円/共球 that includes that stone: if it is real, the stone is taken off and its owner gets a strike. 3 strikes lose.
 function createKyouen(dim) {
-  const W = dim === 2 ? 11 : 6, H = W, D = dim === 2 ? 1 : 6, NN = W * H * D, CALL = NN, NEED = dim === 2 ? 4 : 5, LIMIT = 3, MAXPLY = 400;
+  const W = dim === 2 ? 11 : 5, H = W, D = dim === 2 ? 1 : 5, NN = W * H * D, CALL = NN, NEED = dim === 2 ? 4 : 5, LIMIT = 3, MAXPLY = 400;
   const X = new Int8Array(NN), Y = new Int8Array(NN), Z = new Int8Array(NN);
   for (let k = 0; k < NN; k++) { X[k] = k % W; Y[k] = ((k / W) | 0) % H; Z[k] = (k / (W * H)) | 0; }
   const idx = (x, y, z = 0) => z * W * H + y * W + x, xyz = k => [X[k], Y[k], Z[k]];
@@ -731,10 +731,10 @@ const GAME = ((DIM) => {
   return {
     id: FLAT ? 'kyouen' : 'kyoukyu', storeKey: FLAT ? 'kyouen' : 'kyoukyu', title: FLAT ? ['共円', 'Kyōen'] : ['共球', 'Kyōkyū'],
     engineName: `((T) => createKyouen(${DIM}))`, engineSource: createKyouen.toString(), create: () => createKyouen(DIM),
-    variants: [{ key: 'std', T: 0, name: () => FLAT ? L('共円 11×11', 'Kyōen 11×11') : L('共球 6×6×6', 'Kyōkyū 6×6×6'), tag: null }],
+    variants: [{ key: 'std', T: 0, name: () => FLAT ? L('共円 11×11', 'Kyōen 11×11') : L('共球 5×5×5', 'Kyōkyū 5×5×5'), tag: null }],
     W, H, D, KING: 99, placement: true, CALL: E0.CALL, NEED, ponder: false,
     view: FLAT ? { elev: 1.0, halfW: 7.0, halfH: 7.1, spacing: 1, stoneHex: 0x23272e, lineHex: 0x6b4a22, callHex: 0x3ee08f }
-      : { elev: 0.45, halfW: 5.6, halfH: 5.8, spacing: 1.2, stoneHex: 0x2b3038, lineHex: 0x9fb3c8, callHex: 0x3ee08f },
+      : { elev: 0.45, halfW: 4.7, halfH: 4.9, spacing: 1.25, stoneHex: 0x2b3038, lineHex: 0x9fb3c8, callHex: 0x3ee08f },
     light: { sky: 0xf6efe4, ground: 0x2a2219 },
     accentHex: 0x4fb3ff, lastHex: 0xf2c14e, capLift: 0,
     sound: { rate: 1.0, gain: 1.4, lowpass: 0 },
@@ -763,10 +763,10 @@ const GAME = ((DIM) => {
       return { ja: `${who[0]} ${sq(info.to)}`, en: `${who[1]} ${sq(info.to)}` };
     },
     reasonText: r => ({ strikes: L('バツ3つ', 'three strikes'), full: L('盤が埋まった', 'board full'), limit: L('手数の上限', 'move limit'), resign: L('投了', 'resignation') })[r] || '',
-    brandDims: () => FLAT ? L(['11 × 11 = 121の点', '4つが同じ円に乗ったら指摘'], ['11 × 11 = 121 points', 'call out 4 on one circle']) : L(['6 × 6 × 6 = 216の点', '5つが同じ球面に乗ったら指摘'], ['6 × 6 × 6 = 216 points', 'call out 5 on one sphere']),
+    brandDims: () => FLAT ? L(['11 × 11 = 121の点', '4つが同じ円に乗ったら指摘'], ['11 × 11 = 121 points', 'call out 4 on one circle']) : L(['5 × 5 × 5 = 125の点', '5つが同じ球面に乗ったら指摘'], ['5 × 5 × 5 = 125 points', 'call out 5 on one sphere']),
     variantNote: () => '',
     netNote: () => FLAT ? L('点を押すと石を置きます。相手が置いた直後に「共円を指摘」を押して、その石と同じ円に乗る石を3つ選ぶと指摘できます。', 'Tap a point to place a stone. Right after your opponent places one, press “Call out” and pick the 3 stones that share a circle with it.')
-      : L('上から1段目〜6段目。点を押すと石を置きます。相手が置いた直後に「共球を指摘」を押して、その石と同じ球面に乗る石を4つ選ぶと指摘できます。', 'Layers 1 (top) to 6. Tap a point to place a stone. Right after your opponent places one, press “Call out” and pick the 4 stones that share a sphere with it.'),
+      : L('上から1段目〜5段目。点を押すと石を置きます。相手が置いた直後に「共球を指摘」を押して、その石と同じ球面に乗る石を4つ選ぶと指摘できます。', 'Layers 1 (top) to 5. Tap a point to place a stone. Right after your opponent places one, press “Call out” and pick the 4 stones that share a sphere with it.'),
     statusHint(g, canCall) {
       if (!canCall) return '';
       return FLAT ? L('相手の石と同じ円（直線も）に乗る4つがあれば、今なら指摘できます。', 'If their stone makes 4 on one circle (or line), you can call it out now.')
@@ -804,14 +804,14 @@ const GAME = ((DIM) => {
       '見つけやすいのは等脚台形（長方形・正方形も）。次に八角形型の円（中心が点の上・マスの真ん中・辺の真ん中にあって、点が対称に乗る円）。いちばん見つけにくいのは、中心がそれ以外の場所にある、かたよった円です。',
       '<b>最強</b>に勝つと名前を残せます。最強戦は待ったなしです。'
     ]) : (LANG === 'en' ? [
-      'A 6 × 6 × 6 cube of points (216). The two players take turns placing <b>the same stones</b>.',
+      'A 5 × 5 × 5 cube of points (125). The two players take turns placing <b>the same stones</b>.',
       'When 5 stones lie on one sphere — a flat plane counts too — that is a <b>Kyōkyū</b>. Like Kyōen, it only counts when the other player <b>calls it out</b>, right after the stone that makes it, picking the other 4 stones. One try per stone.',
       'A correct call takes the stone off and gives its owner a <b>strike</b>; the caller then places. <b>Three strikes and you lose.</b> If the cube fills up, fewer strikes wins.',
       'Any 4 points lie on some sphere or plane, so 5 is where it starts. Planes are everywhere — not only the layers.',
       'Watch out: if the stone just placed makes <b>4 on one circle</b> (or line) — a rectangle, an isosceles trapezoid, in any plane — that is already a Kyōkyū, since a circle and any fifth point always lie on one sphere or plane. Call it with those 4 plus any other stone. (Four that were already on a circle before the last stone do not count.)',
       'Beat the <b>Strongest</b> CPU to put your name in the hall of fame. No undo against the Strongest.'
     ] : [
-      '6 × 6 × 6 の立体の点（216か所）に、2人が<b>同じ石</b>を交互に置いていきます。',
+      '5 × 5 × 5 の立体の点（125か所）に、2人が<b>同じ石</b>を交互に置いていきます。',
       '5つの石が同じ球面の上に並んだら<b>共球</b>（平面も球面とみなします）。共円と同じく、<b>相手に指摘されたら</b>アウト。指摘できるのは置いた直後の石を含むものだけで、残りの4つの石を選びます。1つの石への指摘は1回まで。',
       '指摘が当たったら、その石は取り除かれ、置いた人に<b>バツ1つ</b>。指摘した人はそのまま自分の石を置きます。<b>バツ3つで負け</b>。点が全部埋まったら、バツの少ないほうの勝ち。',
       'どんな4点も、どれかの球面か平面に乗ります。だから5つから。平面は段の中だけでなく、斜めにもたくさんあります。',

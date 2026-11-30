@@ -12,29 +12,30 @@
 <style>
 /* Layout: a plain title block with jump links, then one section per kind of game (囲碁, オセロ・リバーシ, …), each a grid of game cards with small drawings; credits at the foot */
 :root{
-  --bg:#eef0f3;
-  --panel:#ffffff;
-  --ink:#14171d;
-  --muted:#5b6270;
-  --line:#d3d8e0;
-  --accent:#2f47b8;
-  --accent-soft:#dfe4f7;
-  --new:#c2410c;
-  --gold:#c99a2e;
-  --gold-soft:#f8efd6;
+  --bg:#0c0f16;
+  --panel:rgb(22 26 36 / .86);
+  --ink:#e8ebf2;
+  --muted:#9aa2b3;
+  --line:#2a3142;
+  --accent:#9fb2ff;
+  --accent-soft:#252d4a;
+  --new:#ff9a5c;
+  --gold:#d9c08a;
+  --gold-soft:rgb(217 192 138 / .12);
   --f-display:"Dela Gothic One","Hiragino Sans","Yu Gothic","Noto Sans JP",system-ui,sans-serif;
   --f-body:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic","Noto Sans JP",system-ui,sans-serif;
   --f-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  color-scheme:light;
+  color-scheme:dark;
 }
-@media (prefers-color-scheme: dark){
-  :root:not([data-theme="light"]){ --bg:#0f1218; --panel:#161a22; --ink:#e6e9ef; --muted:#939aa8; --line:#272d39; --accent:#94a6f2; --accent-soft:#232b47; --new:#fb8a4c; --gold:#d9b25a; --gold-soft:#2e2818; color-scheme:dark; }
-}
-:root[data-theme="dark"]{ --bg:#0f1218; --panel:#161a22; --ink:#e6e9ef; --muted:#939aa8; --line:#272d39; --accent:#94a6f2; --accent-soft:#232b47; --new:#fb8a4c; --gold:#d9b25a; --gold-soft:#2e2818; color-scheme:dark; }
 *,*::before,*::after{box-sizing:border-box}
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.7}
+.space{position:fixed;inset:0;z-index:-1;overflow:hidden;background:var(--bg)}
+.space video,.space img{position:absolute;inset:-2%;width:104%;height:104%;object-fit:cover;opacity:.3;filter:saturate(.9) hue-rotate(8deg)}
+.space img{opacity:.24}
+.space::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 80% 70% at 60% 25%,rgb(12 15 22 / .15),rgb(12 15 22 / .78) 70%,rgb(12 15 22 / .92))}
+@media (prefers-reduced-motion: reduce){.space video{display:none}}
 a{color:inherit}
 .wrap{max-width:1120px;margin:0 auto;padding-inline:16px}
 header.top{padding-block:44px 28px;display:grid;gap:10px}
@@ -44,7 +45,9 @@ header.top{padding-block:44px 28px;display:grid;gap:10px}
 .lang:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .eyebrow{margin:0;font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;color:var(--muted)}
 h1{margin:0;font-family:var(--f-display);font-weight:400;font-size:clamp(34px,6vw,64px);line-height:1.05;letter-spacing:.01em;text-wrap:balance}
-h1 em{font-style:normal;color:var(--accent)}
+h1 em{font-style:normal;white-space:nowrap;background:linear-gradient(100deg,#9fb2ff,#7fe3ff,#c4a8ff,#9fb2ff);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:drift 12s ease-in-out infinite}
+@keyframes drift{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@media (prefers-reduced-motion: reduce){h1 em{animation:none}}
 .lead{margin:0;max-width:40em;color:var(--muted);font-size:15.5px}
 .yt{display:inline-flex;align-items:center;gap:8px;margin-top:6px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--panel);text-decoration:none;font-weight:700;font-size:14px;justify-self:start}
 .yt:hover{border-color:var(--ink)}
@@ -60,8 +63,8 @@ h1 em{font-style:normal;color:var(--accent)}
 .group-head p{margin:0;color:var(--muted);font-size:14px}
 .grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
 .grid > li{display:grid}
-.card{display:grid;grid-template-rows:auto 1fr;border-radius:18px;background:var(--panel);border:1px solid var(--line);overflow:hidden;text-decoration:none;transition:transform .15s,box-shadow .15s,border-color .15s}
-.card:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgb(20 24 35 / .12);border-color:var(--ink)}
+.card{display:grid;grid-template-rows:auto 1fr;border-radius:18px;background:var(--panel);border:1px solid var(--line);overflow:hidden;text-decoration:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:transform .15s,box-shadow .15s,border-color .15s}
+.card:hover{transform:translateY(-2px);box-shadow:0 12px 32px rgb(0 0 0 / .4),0 0 24px rgb(127 160 255 / .18);border-color:var(--accent)}
 .card:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .art{aspect-ratio:16/9;display:block;width:100%;height:auto;object-fit:cover;background:var(--line)}
 .body{display:grid;gap:8px;padding:16px 18px 18px;align-content:start}
@@ -76,28 +79,45 @@ h1 em{font-style:normal;color:var(--accent)}
 .titles{padding-bottom:34px;scroll-margin-top:16px}
 .titles .note{margin:0 0 14px;color:var(--muted);font-size:13.5px}
 .tgrid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
-.tcard{border-radius:16px;background:var(--panel);border:1px solid var(--line);padding:14px 16px 15px;display:grid;gap:6px;align-content:start}
-.tcard.top{grid-column:1/-1;border:2px solid var(--gold);background:linear-gradient(135deg,var(--panel),var(--gold-soft))}
-.tcard h3{margin:0;font-family:var(--f-display);font-weight:400;font-size:21px;line-height:1.25;display:flex;align-items:center;gap:8px}
-.tcard.top h3{font-size:28px}
+.tcard{position:relative;border-radius:16px;background:var(--panel);border:1px solid var(--line);padding:14px 16px 15px;display:grid;gap:6px;align-content:start;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.tcard.top{grid-column:1/-1;padding:20px 22px 22px}
+.tcard.has{border-color:rgb(217 192 138 / .55);box-shadow:0 10px 30px rgb(0 0 0 / .35)}
+.tcard.has::after{content:"";position:absolute;inset:5px;border-radius:12px;border:1px solid rgb(217 192 138 / .2);pointer-events:none}
+.tcard h3{margin:0;font-family:var(--f-display);font-weight:400;font-size:21px;line-height:1.25;display:flex;align-items:center;gap:9px;color:var(--muted)}
+.tcard.has h3{background:linear-gradient(180deg,#fbf3dc 10%,#d9c08a 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tcard.top h3{font-size:30px}
 .tcard .medal{width:22px;height:22px;flex:none}
 .tcard .cond{margin:0;color:var(--muted);font-size:12.5px;line-height:1.55}
 .tcard .who{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 0;padding:0;list-style:none}
-.tcard .who li{font-weight:700;font-size:14px;padding:2px 10px;border-radius:999px;background:var(--gold-soft);border:1px solid var(--gold)}
+.tcard .who li,.crown{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:14.5px;color:#f4ead2;padding:2px 12px 2px 10px;border-radius:999px;border:1px solid rgb(217 192 138 / .55);background:linear-gradient(180deg,rgb(217 192 138 / .16),rgb(217 192 138 / .05))}
+.tcard .who li::before,.crown::before{content:"";width:6px;height:6px;transform:rotate(45deg);background:var(--gold);flex:none}
+.tcard.top .who li{font-size:18px;padding:4px 16px 4px 13px}
+.masters dd .crown{font-size:13px;padding:1px 10px 1px 8px;margin:0 4px 4px 0}
+.holders{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:4px;padding:10px 14px;border-radius:14px;background:var(--panel);border:1px solid rgb(217 192 138 / .45);text-decoration:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.holders:hover{border-color:var(--gold)}
+.holders .lab{font-family:var(--f-display);font-size:15px;margin-right:4px;color:var(--gold)}
+.holders .t{font-size:12.5px;color:var(--muted);margin-right:4px}
 .tcard .none{margin:0;font-size:13.5px;color:var(--muted)}
 .tcard .near{margin:0;font-size:12.5px;color:var(--muted)}
 .tcard .near b{color:var(--ink)}
-.masters{margin-top:14px;border-radius:14px;background:var(--panel);border:1px solid var(--line);padding:10px 16px}
+.masters{margin-top:14px;border-radius:14px;background:var(--panel);border:1px solid var(--line);padding:10px 16px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .masters summary{cursor:pointer;font-weight:700;font-size:14.5px}
 .masters dl{margin:8px 0 2px;display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:13.5px}
 .masters dt{font-weight:700}
-.masters dd{margin:0;color:var(--muted);overflow-wrap:anywhere}
+.masters dd{margin:0;color:var(--muted);overflow-wrap:anywhere;display:flex;flex-wrap:wrap}
 footer{border-top:1px solid var(--line);padding-block:22px 40px;color:var(--muted);font-size:12.5px;display:grid;gap:6px}
 footer p{margin:0}
 @media (prefers-reduced-motion: reduce){ .card{transition:none} .card:hover{transform:none} }
 </style>
 </head>
 <body>
+<div class="space" aria-hidden="true">
+  <img src="./img/hero.jpg" alt="">
+  <video autoplay muted loop playsinline preload="auto" poster="./img/hero.jpg">
+    <source src="./img/hero.webm" type="video/webm">
+    <source src="./img/hero.mp4" type="video/mp4">
+  </video>
+</div>
 <div class="wrap">
   <header class="top">
     <div class="top-row">
@@ -111,6 +131,7 @@ footer p{margin:0}
       <span id="ytText"></span>
     </a>
     <ul class="jump" id="jump"></ul>
+    <a class="holders" id="holders" href="#titles" hidden></a>
   </header>
 
   <main id="groups"></main>
@@ -192,9 +213,9 @@ const GAMES = [
     en: { title: 'Kyōen', desc: 'Two players place the same stones on an 11×11 grid. Four on one circle (or line) and your opponent can call it out for a strike. Three strikes and you lose.',
       tags: ['CPU: 3 levels', '2 players', 'Online play', 'Hall of fame'] } },
   { group: 'zukei', title: '共球', url: './kyoukyu/', isNew: true, img: './img/kyoukyu.jpg', art: 'plain', record: 'kyoukyu',
-    desc: '共円の立体版。6×6×6の点で、5つが同じ球面（平面も）に乗ったら指摘されてバツ。同じ円に乗る4つにも要注意。',
+    desc: '共円の立体版。5×5×5の点で、5つが同じ球面（平面も）に乗ったら指摘されてバツ。同じ円に乗る4つにも要注意。',
     tags: ['CPU 3段階', '2人対戦', 'オンライン対戦', '最強の殿堂'],
-    en: { title: 'Kyōkyū', desc: 'Kyōen in 3D: a 6×6×6 lattice where five on one sphere (or plane) can be called out. Beware of four on one circle, too.',
+    en: { title: 'Kyōkyū', desc: 'Kyōen in 3D: a 5×5×5 lattice where five on one sphere (or plane) can be called out. Beware of four on one circle, too.',
       tags: ['CPU: 3 levels', '2 players', 'Online play', 'Hall of fame'] } },
   { group: 'original', title: '6（ロク）', url: '/six/', isNew: true, img: './img/six.jpg', art: 'six', record: 'six',
     desc: '数字のマスのあいだに線を引き、同じ数字だけの区画を囲んで取るオリジナルの陣取りゲーム。盤は毎回変わり、マスを+1して数字をそろえることもできる。',
@@ -340,14 +361,23 @@ function computeTitles() {
   });
 }
 const gameTitle = k => { const g = HALL_GAMES.find(x => hallKey(x) === k); return g ? T(g, 'title') : k; };
-const medal = '<svg class="medal" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h4l1 5-3 1zM17 2h-4l-1 5 3 1z" fill="var(--accent)"/><circle cx="12" cy="15" r="7" fill="var(--gold)"/><circle cx="12" cy="15" r="4.6" fill="none" stroke="#fff8" stroke-width="1.2"/></svg>';
+const medal = '<svg class="medal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="none" stroke="#d9c08a" stroke-width="1"/><circle cx="12" cy="12" r="7.6" fill="none" stroke="#d9c08a" stroke-width=".6" opacity=".6"/><path d="M12 6.6l1.5 3.6 3.9.3-3 2.5.9 3.8L12 14.8l-3.3 2 .9-3.8-3-2.5 3.9-.3z" fill="#d9c08a"/></svg>';
 function renderTitles() {
   const box = $('titles'); if (!box) return;
+  // the ribbon at the top: everyone who holds a title right now
+  { const rb = $('holders'), won = computeTitles().filter(x => x.holders.length);
+    rb.hidden = !won.length;
+    // one entry per person, with their titles (全能 already says everything)
+    const per = new Map();
+    for (const x of won) for (const n of x.holders) { const k = norm(n); if (!per.has(k)) per.set(k, { name: n, t: [] }); per.get(k).t.push(x.t); }
+    const list = [...per.values()].map(p => ({ name: p.name, t: p.t.some(t => t.id === 'all') ? p.t.filter(t => t.id === 'all') : p.t }))
+      .sort((a, b) => (b.t[0].id === 'all') - (a.t[0].id === 'all') || b.t.length - a.t.length);
+    rb.innerHTML = list.length ? `<span class="lab">${esc(L('称号を持つ人', 'Title holders'))}</span>` + list.map(p => `<span class="crown">${esc(p.name)}</span><span class="t">${esc(p.t.map(t => L(t.name, t.en)).join(L('・', ', ')))}</span>`).join('') : ''; }
   const loading = HALL_GAMES.some(g => halls[hallKey(g)] === null);
   const failed = HALL_GAMES.filter(g => halls[hallKey(g)] === false);
   const res = computeTitles();
   const cardOf = ({ t, need, holders, near }) => `
-    <li class="tcard${t.id === 'all' ? ' top' : ''}">
+    <li class="tcard${t.id === 'all' ? ' top' : ''}${holders.length ? ' has' : ''}">
       <h3>${medal}${esc(L(t.name, t.en))}</h3>
       <p class="cond">${t.id === 'all' ? esc(L(`殿堂のある全部のゲーム（${need.length}個）の最強に勝つ`, `Beat the Strongest in every game with a hall of fame (${need.length})`))
         : esc(L(`${need.map(gameTitle).join('・')}の最強に勝つ`, `Beat the Strongest in ${need.map(gameTitle).join(', ')}`))}</p>
@@ -358,9 +388,9 @@ function renderTitles() {
   box.innerHTML = `
     <div class="group-head"><h2 id="h-titles">${esc(L('称号', 'Titles'))}</h2><p>${esc(L('最強に勝って殿堂に名前を残した人がもらえます', 'For those who beat the Strongest and signed the hall of fame'))}</p></div>
     <p class="note">${esc(L('同じ名前で勝った分が集まります（全角・半角や空白の違いは同じ名前として数えます）。新しいゲームが増えたら、そのゲームにも勝つまで称号はお休みです。', 'Wins under the same name add up (width and spaces are ignored). When a new game arrives, a title rests until its holder beats that game too.'))}${failed.length ? esc(L(` 読み込めなかった殿堂：${failed.map(g => T(g, 'title')).join('・')}`, ` Could not load: ${failed.map(g => T(g, 'title')).join(', ')}`)) : ''}</p>
-    <ul class="tgrid">${res.map(cardOf).join('')}</ul>
+    <ul class="tgrid">${res.map(cardOf).filter(Boolean).join('')}</ul>
     <details class="masters"><summary>${esc(L('各ゲームのマスター（そのゲームの最強に勝った人）', 'Masters of each game (beat its Strongest)'))}</summary>
-      <dl>${masters.map(([g, names]) => `<dt>${esc(L(T(g, 'title') + 'マスター', T(g, 'title') + ' Master'))}</dt><dd>${names.length ? names.map(esc).join(L('、', ', ')) : esc(halls[hallKey(g)] === null ? L('読み込み中…', 'Loading…') : L('まだいません', 'Nobody yet'))}</dd>`).join('')}</dl>
+      <dl>${masters.map(([g, names]) => `<dt>${esc(L(T(g, 'title') + 'マスター', T(g, 'title') + ' Master'))}</dt><dd>${names.length ? names.map(n => `<span class="crown">${esc(n)}</span>`).join('') : esc(halls[hallKey(g)] === null ? L('読み込み中…', 'Loading…') : L('まだいません', 'Nobody yet'))}</dd>`).join('')}</dl>
     </details>`;
 }
 // how many people have beaten 最強 (games that use the shared record keeper)
@@ -368,6 +398,7 @@ if (RECORD_URL) GAMES.forEach((g, i) => {
   if (!g.record) return;
   fetch(RECORD_URL + (RECORD_URL.includes('?') ? '&' : '?') + 'game=' + encodeURIComponent(g.record))
     .then(r => r.json()).then(j => {
+      if (j.game && j.game !== g.record) throw new Error('the record keeper does not know this game yet');
       let n = 0, games = 0; for (const v in j.champions || {}) n += j.champions[v].length; for (const v in j.stats || {}) games += j.stats[v].games;
       const names = []; for (const v in j.champions || {}) for (const c of j.champions[v]) names.push(c.name);
       halls[g.record] = (halls[g.record] || []).concat(names); renderTitles();
