@@ -68,15 +68,16 @@ svg#board { display: block; width: 100%; max-width: 580px; margin: 0 auto; heigh
 .ghosts { opacity: .42; pointer-events: none; }
 .seam { fill: none; stroke: var(--ink-soft); stroke-width: 1.5; stroke-dasharray: 3 6; pointer-events: none; }
 .wrap.wide { max-width: 1220px; }
-.sheet.t3 { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; align-items: center; }
-@media (max-width: 780px) { .sheet.t3 { grid-template-columns: minmax(0, 1fr); } }
-.t3d { position: relative; aspect-ratio: 5 / 4; min-width: 0; }
+.sheet.t3 { padding: 6px; }
+.mapsec { border-top: 1.5px solid var(--line); padding-top: 10px; }
+.mapsec svg#board { max-width: 100%; }
+.t3d { position: relative; aspect-ratio: 4 / 3; min-width: 0; }
+body.focus .t3d { width: min(100%, calc((100dvh - 96px) * 4 / 3)); margin: 0 auto; }
 .t3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 .t3d .t3bar { position: absolute; left: 6px; right: 6px; bottom: 4px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-soft); pointer-events: none; }
 .t3d .t3bar button { pointer-events: auto; font-size: 12px; padding: 4px 10px; }
 .t3d.nogl::after { content: '立体表示を出せませんでした。展開図で遊べます。'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-soft); font-size: 13px; }
-.netbox { min-width: 0; } .netcap { font-size: 12px; font-weight: 700; color: var(--ink-soft); letter-spacing: .08em; margin: 0 0 4px 4px; }
-body.focus .sheet.t3 { display: grid; } body.focus .sheet.t3 svg#board { width: 100%; }
+.netcap { font-size: 12px; font-weight: 700; color: var(--ink-soft); letter-spacing: .08em; margin: 0 0 6px; }
 @media (max-width: 560px) { header .t { flex: 1 1 calc(100% - 70px); } header .modes { margin-left: 66px; } }
 .upmark { font-family: var(--font-hand); font-size: 17px; font-weight: 600; text-anchor: start; pointer-events: none; fill: #b8860b; }
 .tint { fill: transparent; pointer-events: none; transition: fill .3s; }
@@ -239,9 +240,6 @@ body.focus svg#board { max-width: none; width: min(100%, calc(100dvh - 96px)); h
 
   <div class="sheet t3" id="sheetBox">
     <div class="t3d" id="t3d"><div class="t3bar"><span data-en="Drag to turn the donut">ドラッグで回せます</span><button type="button" id="t3reset" data-en="Reset view">向きを戻す</button></div></div>
-    <div class="netbox"><div class="netcap" data-en="NET (FLAT MAP)">展開図</div>
-    <svg id="board" viewBox="-58 -58 616 616" aria-label="盤面" data-en-attr="aria-label:Board"></svg>
-    </div>
   </div>
 
   <aside>
@@ -295,6 +293,9 @@ body.focus svg#board { max-width: none; width: min(100%, calc(100dvh - 96px)); h
       <label><input type="checkbox" id="showRead" checked><span data-en="Show the AI's analysis">AIの読みを表示</span></label>
       <label><input type="checkbox" id="sound" checked><span data-en="Play sounds">打ったときの音を鳴らす</span></label>
     </fieldset>
+    <section class="mapsec" aria-label="展開図" data-en-attr="aria-label:Flat map"><div class="netcap" data-en="Flat map">展開図</div>
+      <svg id="board" viewBox="-58 -58 616 616" aria-label="盤面" data-en-attr="aria-label:Board"></svg>
+    </section>
     <details>
       <summary data-en="Rules">ルール</summary>
       <ul>
@@ -1431,43 +1432,14 @@ import * as THREE from 'three';
   const mesh = new THREE.Mesh(new THREE.TorusGeometry(R, r, 72, 180), new THREE.MeshLambertMaterial({ map: tex }));
   const spin = new THREE.Group(), tilt = new THREE.Group();
   spin.add(mesh); tilt.add(spin); scene.add(tilt);
-  const HOME = { tilt: -1.02, spin: -Math.PI / 2 - 0.25 };
-  const labels = [], labelTex = new Map();
-  function labelTexture(text, small) {
-    const key = text + '|' + small + '|' + document.documentElement.dataset.theme;
-    if (labelTex.has(key)) return labelTex.get(key);
-    const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d');
-    g.fillStyle = css('--tile-white-num') || '#232726'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.font = '600 170px "Klee One", "Zen Kaku Gothic New", sans-serif'; g.fillText(text, 128, 138);
-    if (small) { g.fillStyle = '#b8860b'; g.font = '700 62px "Klee One", sans-serif'; g.textAlign = 'left'; g.fillText(small, 168, 60); }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; labelTex.set(key, t); return t;
-  }
-  const cellUV = (i) => [2 * Math.PI * (((i % 5) + 0.5) / 5), 2 * Math.PI * (1 - (((i / 5) | 0) + 0.5) / 5)];
-  for (let i = 0; i < 25; i++) {
-    const [u, v] = cellUV(i), rr = r + 0.07;
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
-    sp.position.set((R + rr * Math.cos(v)) * Math.cos(u), (R + rr * Math.cos(v)) * Math.sin(u), rr * Math.sin(v));
-    sp.userData.n = new THREE.Vector3(Math.cos(v) * Math.cos(u), Math.cos(v) * Math.sin(u), Math.sin(v));   // outward normal (local)
-    sp.scale.set(0.62, 0.62, 1);
-    spin.add(sp); labels.push(sp);
-  }
-  const tmpN = new THREE.Vector3(), tmpP = new THREE.Vector3(), toCam = new THREE.Vector3();
-  function fadeLabels() {
-    for (const sp of labels) {
-      tmpN.copy(sp.userData.n).transformDirection(spin.matrixWorld);
-      sp.getWorldPosition(tmpP); toCam.copy(camera.position).sub(tmpP).normalize();
-      const f = tmpN.dot(toCam);
-      sp.material.opacity = Math.max(0, Math.min(1, (f - 0.12) / 0.25));
-      sp.visible = sp.material.opacity > 0.01;
-    }
-  }
+  const HOME = { tilt: -0.86, spin: -Math.PI / 2 - 0.25 };
   tilt.rotation.x = HOME.tilt; spin.rotation.z = HOME.spin;
-
   // ---- drawing the board onto the texture ----
   const css = (k) => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
   let view = null, hover = null;
   // the texture is read so that, seen from outside, it is not mirrored: column c → u from the right
   const X = (c) => c * CW;        // column c spans X(c)..X(c+1)
+  const TEXT_FLIP = 1;
   function line(x1, y1, x2, y2) { cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2, y2); cx.stroke(); }
   function edgeSegs(e) {
     // returns the one or two segments (texture coordinates) of edge e; seam edges appear on both borders
@@ -1490,9 +1462,12 @@ import * as THREE from 'three';
       if (o && view.owner[i]) { cx.strokeStyle = o === 'you' ? you : ai; cx.lineWidth = 7; cx.strokeRect(x + 12, y + 12, CW - 24, CH - 24); }
       if (i === view.pending) { cx.strokeStyle = pend; cx.lineWidth = 7; cx.setLineDash([16, 11]); cx.strokeRect(x + 12, y + 12, CW - 24, CH - 24); cx.setLineDash([]); }
       if (i === view.lastInc && view.lastWho && i !== view.pending) { cx.strokeStyle = view.lastWho === 'you' ? you : ai; cx.lineWidth = 5; cx.strokeRect(x + 7, y + 7, CW - 14, CH - 14); }
-      const lab = window.__six3dDebug ? `${rr},${c}` : String(view.V[i]);
-      const m = labels[i].material, t = labelTexture(lab, view.up[i] ? '+' + view.up[i] : '');
-      if (m.map !== t) { m.map = t; m.needsUpdate = true; }
+      // the numbers are painted on the surface; the texture runs right-to-left on the donut, so each is drawn mirrored
+      cx.save(); cx.translate(x + CW / 2, y + CH / 2); cx.scale(TEXT_FLIP, 1);
+      cx.fillStyle = css('--tile-white-num') || '#232726'; cx.font = '600 92px "Klee One", "Zen Kaku Gothic New", sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      cx.fillText(window.__six3dDebug ? `${rr},${c}` : String(view.V[i]), 0, 6);
+      if (view.up[i]) { cx.fillStyle = '#9a6d00'; cx.font = '700 34px "Klee One", sans-serif'; cx.fillText('+' + view.up[i], 62, -30); }
+      cx.restore();
     }
     cx.lineCap = 'round';
     for (const [e, st, last] of view.edges) {
@@ -1522,10 +1497,12 @@ import * as THREE from 'three';
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
+    const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    camera.position.set(0, 0, Math.max(3.05 / tv, 3.15 / (tv * camera.aspect)));
     paint();
   }
   let raf = 0;
-  function paint() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; scene.updateMatrixWorld(); fadeLabels(); renderer.render(scene, camera); }); }
+  function paint() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; renderer.render(scene, camera); }); }
   new ResizeObserver(resize).observe(box);
   resize(); draw();
 
