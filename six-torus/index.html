@@ -67,6 +67,16 @@ svg#board { display: block; width: 100%; max-width: 580px; margin: 0 auto; heigh
 .tile.w { fill: var(--tile-white); } .tile.b { fill: var(--tile-black); } .tile.up { fill: var(--tile-up); }
 .ghosts { opacity: .42; pointer-events: none; }
 .seam { fill: none; stroke: var(--ink-soft); stroke-width: 1.5; stroke-dasharray: 3 6; pointer-events: none; }
+.wrap.wide { max-width: 1220px; }
+.sheet.t3 { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; align-items: center; }
+@media (max-width: 780px) { .sheet.t3 { grid-template-columns: minmax(0, 1fr); } }
+.t3d { position: relative; aspect-ratio: 5 / 4; min-width: 0; }
+.t3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.t3d .t3bar { position: absolute; left: 6px; right: 6px; bottom: 4px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-soft); pointer-events: none; }
+.t3d .t3bar button { pointer-events: auto; font-size: 12px; padding: 4px 10px; }
+.t3d.nogl::after { content: '立体表示を出せませんでした。展開図で遊べます。'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-soft); font-size: 13px; }
+.netbox { min-width: 0; } .netcap { font-size: 12px; font-weight: 700; color: var(--ink-soft); letter-spacing: .08em; margin: 0 0 4px 4px; }
+body.focus .sheet.t3 { display: grid; } body.focus .sheet.t3 svg#board { width: 100%; }
 @media (max-width: 560px) { header .t { flex: 1 1 calc(100% - 70px); } header .modes { margin-left: 66px; } }
 .upmark { font-family: var(--font-hand); font-size: 17px; font-weight: 600; text-anchor: start; pointer-events: none; fill: #b8860b; }
 .tint { fill: transparent; pointer-events: none; transition: fill .3s; }
@@ -207,7 +217,7 @@ body.focus svg#board { max-width: none; width: min(100%, calc(100dvh - 96px)); h
   <button type="button" class="tool lang-tool" id="langBtn" data-i18n-skip lang="en" aria-label="Switch to English" title="Switch to English">EN</button>
 </nav>
 
-<div class="wrap">
+<div class="wrap wide">
   <header>
     <div class="logo" aria-hidden="true">6</div>
     <div class="t">
@@ -227,8 +237,11 @@ body.focus svg#board { max-width: none; width: min(100%, calc(100dvh - 96px)); h
     <button id="fsExit" data-en="Exit full screen">全画面を閉じる</button>
   </div>
 
-  <div class="sheet" id="sheetBox">
+  <div class="sheet t3" id="sheetBox">
+    <div class="t3d" id="t3d"><div class="t3bar"><span data-en="Drag to turn the donut">ドラッグで回せます</span><button type="button" id="t3reset" data-en="Reset view">向きを戻す</button></div></div>
+    <div class="netbox"><div class="netcap" data-en="NET (FLAT MAP)">展開図</div>
     <svg id="board" viewBox="-58 -58 616 616" aria-label="盤面" data-en-attr="aria-label:Board"></svg>
+    </div>
   </div>
 
   <aside>
@@ -307,12 +320,12 @@ body.focus svg#board { max-width: none; width: min(100%, calc(100dvh - 96px)); h
         <div class="card"><div class="k" data-en="+1 rule">+1あり</div><div class="pct" id="rateFlip">–</div><div class="n" id="nFlip"></div></div>
         <div class="card"><div class="k" data-en="Normal">ノーマル</div><div class="pct" id="rateNo">–</div><div class="n" id="nNo"></div></div>
       </div>
+      <p class="hallnote" id="oldRate" hidden></p>
       <p class="hallnote" data-en="Challengers' win rate. Only games played to the end against Strongest are counted. Undo is not available against Strongest.">挑戦者の勝率です。「最強」で最後まで指した対局だけを数えます。最強戦では「待った」は使えません。</p>
     </div>
     <div>
       <h2 data-en="Hall of fame (beat the Strongest)">殿堂（最強に勝った人）</h2>
       <ol class="champs" id="champs"><li><span class="empty" data-en="Loading…">読み込み中…</span></li></ol>
-      <details class="oldhall" id="oldHall" hidden><summary data-en="Hall of fame of the old rule (flips)">前のルール（裏返し）の殿堂</summary><ol class="champs" id="oldChamps"></ol></details>
     </div>
   </section>
 </div>
@@ -952,6 +965,16 @@ let RULES = null;
     game.pending = game.pending === i ? -1 : i;
     render();
   }
+  // トーラス：立体のドーナツ（torus3d）に同じ盤を渡す。ドーナツ上のクリックも同じ操作になる
+  window.__six3d = { view: null, onView: null, pick: (kind, k) => (kind === 'cell' ? toggleInc(k) : humanMove(k)) };
+  function push3d(V, Uv, cap, myTurn) {
+    const st = game.st;
+    const view = { V: V.slice(), up: V.map((v, i) => v - game.board0[i]), owner: game.cellOwner.slice(), prev: cap, pending: myTurn ? game.pending : -1,
+      edges: EDGES.map(e => { const o = game.edgeOwner[e]; return [e, o ? o : RULES.edgeOpen({ Ho: st.Ho, Vo: st.Vo, U: Uv }, e) ? 'open' : 'dead', e === game.last && !!o]; }),
+      canAct: myTurn, lastInc: game.lastFlip, lastWho: game.lastWho, ownerName: { you: L('あなた', 'You'), ai: game.net ? L('相手', 'Opp') : 'AI' } };
+    window.__six3d.view = view;
+    if (window.__six3d.onView) window.__six3d.onView(view);
+  }
   function incPreview(st, c) {
     const V = st.V.slice(); V[c]++;
     const R = RULES.flood(1 << c, st.Ho, st.Vo, st.U);
@@ -1009,16 +1032,24 @@ let RULES = null;
       $(idN).textContent = s.games ? L(`${s.games}局中 ${s.wins}勝` + (s.draws ? `・${s.draws}分` : ''), `${plural(s.wins, 'win')} in ${plural(s.games, 'game')}` + (s.draws ? `, ${plural(s.draws, 'draw')}` : '')) : L('まだ挑戦者がいません', 'No challengers yet');
     };
     put('plus', 'rateFlip', 'nFlip'); put('normal', 'rateNo', 'nNo');
-    const ol = $('champs'); ol.textContent = '';
-    const C = d.champions || {};
-    const list = [...(C.plus || []).map(c => ({ ...c, v: 'plus' })), ...(C.normal || []).map(c => ({ ...c, v: 'normal' }))].sort((a, b) => b.t - a.t);
+    renderChamps();
+  }
+  // 殿堂：新しいルールで勝った人（まとめ記録係）と、前のルール（裏返し）で勝った人（前の記録係）をひとつの表に
+  function renderChamps() {
+    const ol = $('champs');
+    const C = (hallData && hallData.champions) || {};
+    const list = [...(C.plus || []).map(c => ({ ...c, v: 'plus' })), ...(C.normal || []).map(c => ({ ...c, v: 'normal' }))].sort((a, b) => b.t - a.t)
+      .map(c => ({ name: c.name, you: c.side === 1 ? c.b : c.w, ai: c.side === 1 ? c.w : c.b, ja: c.v === 'normal' ? 'ノーマル' : '+1あり', en: c.v === 'normal' ? 'Normal' : '+1 rule', dja: dateOf(c.t), den: dateOf(c.t) }));
+    if (oldData && oldData.champions) for (const c of oldData.champions)
+      list.push({ name: c.name, you: c.you, ai: c.ai, ja: c.mode === 'noflip' ? '裏返しなし' : '裏返しあり', en: c.mode === 'noflip' ? 'No flips' : 'With flips', dja: c.date, den: enDate(c.date) });
+    if (!hallData && !oldData) return;
+    ol.textContent = '';
     if (!list.length) { const li = document.createElement('li'); const sp = document.createElement('span'); sp.className = 'empty'; sp.textContent = L('まだ誰も勝っていません。最初の1人になろう。', 'Nobody has won yet. Be the first!'); li.appendChild(sp); ol.appendChild(li); return; }
     list.forEach((c, k) => {
-      const you = c.side === 1 ? c.b : c.w, ai = c.side === 1 ? c.w : c.b;
       const li = document.createElement('li');
       const no = document.createElement('span'); no.className = 'no'; no.textContent = (list.length - k) + '.';
       const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = c.name;
-      const meta = document.createElement('span'); meta.className = 'meta'; meta.textContent = L(`${c.v === 'normal' ? 'ノーマル' : '+1あり'}　${you}対${ai}　${dateOf(c.t)}`, `${c.v === 'normal' ? 'Normal' : '+1 rule'} · ${you}–${ai} · ${dateOf(c.t)}`);
+      const meta = document.createElement('span'); meta.className = 'meta'; meta.textContent = L(`${c.ja}　${c.you}対${c.ai}　${c.dja}`, `${c.en} · ${c.you}–${c.ai} · ${c.den}`);
       li.append(no, nm, meta); ol.appendChild(li);
     });
   }
@@ -1026,23 +1057,20 @@ let RULES = null;
     if (!RECORD_URL) return;
     try { showSummary(await api()); } catch (_) { hallError = true; showHallError(); }
   }
-  function showHallError() { $('champs').innerHTML = `<li><span class="empty">${L('記録を読み込めませんでした。', "Couldn't load the records.")}</span></li>`; }
+  function showHallError() { if (oldData) { renderChamps(); return; } $('champs').innerHTML = `<li><span class="empty">${L('記録を読み込めませんでした。', "Couldn't load the records.")}</span></li>`; }
   let oldData = null;
   function showOld() {
-    const ol = $('oldChamps'); if (!oldData) return; ol.textContent = '';
-    (oldData.champions || []).forEach((c, k, list) => {
-      const li = document.createElement('li');
-      const no = document.createElement('span'); no.className = 'no'; no.textContent = (list.length - k) + '.';
-      const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = c.name;
-      const meta = document.createElement('span'); meta.className = 'meta'; meta.textContent = L(`${c.mode === 'noflip' ? '裏返しなし' : '裏返しあり'}　${c.you}対${c.ai}　${c.date}`, `${c.mode === 'noflip' ? 'No flips' : 'With flips'} · ${c.you}–${c.ai} · ${enDate(c.date)}`);
-      li.append(no, nm, meta); ol.appendChild(li);
-    });
+    if (!oldData || !oldData.stats) return;
+    const t = ['flip', 'noflip'].map(k => oldData.stats[k] || { games: 0, wins: 0 }), g = t[0].games + t[1].games, w = t[0].wins + t[1].wins;
+    if (!g) return;
+    $('oldRate').hidden = false;
+    $('oldRate').textContent = L(`前のルール（裏返し）での挑戦：${g}局中 ${w}勝。勝った人は右の殿堂に残っています。`, `Under the old rule (flips): ${plural(w, 'win')} in ${plural(g, 'game')}. Its winners stay in the hall of fame.`);
   }
   async function loadOld() {
     if (!OLD_RECORD_URL) return;
-    try { const r = await fetch(OLD_RECORD_URL + '?t=' + Date.now()); oldData = await r.json(); if (oldData && oldData.champions && oldData.champions.length) { $('oldHall').hidden = false; showOld(); } } catch (_) {}
+    try { const r = await fetch(OLD_RECORD_URL + '?t=' + Date.now()); oldData = await r.json(); showOld(); renderChamps(); } catch (_) {}
   }
-  function renderHall() { if (hallData) showSummary(hallData); else if (hallError) showHallError(); showOld(); }
+  function renderHall() { if (hallData) showSummary(hallData); else if (hallError && !oldData) showHallError(); else renderChamps(); showOld(); }
   // 登録フォームの案内（日本語と英語を持っておく）
   let entryMsgPair = null;
   function entryMsg(ja, en) { entryMsgPair = [ja, en]; $('entryMsg').textContent = L(ja, en); }
@@ -1189,6 +1217,7 @@ let RULES = null;
     $('flipbar').hidden = !(myTurn && game.pending >= 0);
     if (myTurn && game.pending >= 0) { const v = st.V[game.pending], nv = v + 1; $('flipchip').textContent = L(`${posName(game.pending)}を+1：${v} → ${nv}` + (flipGain ? `（この区画を取って +${flipGain}点）` : ''), `Raise ${posName(game.pending)}: ${v} → ${nv}` + (flipGain ? ` (takes this region, +${pts(flipGain)})` : '')); }
     $('flipEnd').hidden = !(myTurn && game.pending >= 0 && Uv === 0);
+    if (TORUS) push3d(V, Uv, flipCap, myTurn);
     $('lastmove').textContent = lastT;
     const rd = $('read');
     rd.hidden = !$('showRead').checked && !game.net;
@@ -1374,5 +1403,187 @@ let RULES = null;
 })();
 </script>
 
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+// トーラス6の立体（ドーナツ）表示。盤の絵をキャンバスに描いてドーナツに貼る。展開図（SVG）と同じ操作ができる：
+// マスをクリック → +1の予約、線の近くをクリック → その辺を引く。ドラッグで回す。
+(() => {
+  const box = document.getElementById('t3d');
+  const hub = window.__six3d;
+  if (!box || !hub) return;
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (_) { box.classList.add('nogl'); return; }
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  box.prepend(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+  camera.position.set(0, 0, 8.6);
+  scene.add(new THREE.AmbientLight(0xffffff, 1.6));
+  const dl = new THREE.DirectionalLight(0xffffff, 1.5); dl.position.set(-2, 4, 6); scene.add(dl);
+  const R = 1.62, r = 0.86;                       // the board: columns go round the big circle, rows round the tube
+  const CW = 240, CH = 128, TW = CW * 5, TH = CH * 5;
+  const cv = document.createElement('canvas'); cv.width = TW; cv.height = TH;
+  const cx = cv.getContext('2d');
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy(); tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  const mesh = new THREE.Mesh(new THREE.TorusGeometry(R, r, 72, 180), new THREE.MeshLambertMaterial({ map: tex }));
+  const spin = new THREE.Group(), tilt = new THREE.Group();
+  spin.add(mesh); tilt.add(spin); scene.add(tilt);
+  const HOME = { tilt: -1.02, spin: -Math.PI / 2 - 0.25 };
+  const labels = [], labelTex = new Map();
+  function labelTexture(text, small) {
+    const key = text + '|' + small + '|' + document.documentElement.dataset.theme;
+    if (labelTex.has(key)) return labelTex.get(key);
+    const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d');
+    g.fillStyle = css('--tile-white-num') || '#232726'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '600 170px "Klee One", "Zen Kaku Gothic New", sans-serif'; g.fillText(text, 128, 138);
+    if (small) { g.fillStyle = '#b8860b'; g.font = '700 62px "Klee One", sans-serif'; g.textAlign = 'left'; g.fillText(small, 168, 60); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; labelTex.set(key, t); return t;
+  }
+  const cellUV = (i) => [2 * Math.PI * (((i % 5) + 0.5) / 5), 2 * Math.PI * (1 - (((i / 5) | 0) + 0.5) / 5)];
+  for (let i = 0; i < 25; i++) {
+    const [u, v] = cellUV(i), rr = r + 0.07;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthWrite: false }));
+    sp.position.set((R + rr * Math.cos(v)) * Math.cos(u), (R + rr * Math.cos(v)) * Math.sin(u), rr * Math.sin(v));
+    sp.userData.n = new THREE.Vector3(Math.cos(v) * Math.cos(u), Math.cos(v) * Math.sin(u), Math.sin(v));   // outward normal (local)
+    sp.scale.set(0.62, 0.62, 1);
+    spin.add(sp); labels.push(sp);
+  }
+  const tmpN = new THREE.Vector3(), tmpP = new THREE.Vector3(), toCam = new THREE.Vector3();
+  function fadeLabels() {
+    for (const sp of labels) {
+      tmpN.copy(sp.userData.n).transformDirection(spin.matrixWorld);
+      sp.getWorldPosition(tmpP); toCam.copy(camera.position).sub(tmpP).normalize();
+      const f = tmpN.dot(toCam);
+      sp.material.opacity = Math.max(0, Math.min(1, (f - 0.12) / 0.25));
+      sp.visible = sp.material.opacity > 0.01;
+    }
+  }
+  tilt.rotation.x = HOME.tilt; spin.rotation.z = HOME.spin;
+
+  // ---- drawing the board onto the texture ----
+  const css = (k) => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+  let view = null, hover = null;
+  // the texture is read so that, seen from outside, it is not mirrored: column c → u from the right
+  const X = (c) => c * CW;        // column c spans X(c)..X(c+1)
+  function line(x1, y1, x2, y2) { cx.beginPath(); cx.moveTo(x1, y1); cx.lineTo(x2, y2); cx.stroke(); }
+  function edgeSegs(e) {
+    // returns the one or two segments (texture coordinates) of edge e; seam edges appear on both borders
+    if (e < 25) { const rr = (e / 5) | 0, c = e % 5; const xs = c === 4 ? [X(5), X(0)] : [X(c + 1)]; return xs.map(x => [x, rr * CH, x, (rr + 1) * CH]); }
+    const a = e - 25, rr = (a / 5) | 0, c = a % 5; const ys = rr === 4 ? [TH, 0] : [(rr + 1) * CH];
+    return ys.map(y => [X(c + 1), y, X(c), y]);
+  }
+  function draw() {
+    if (!view) return;
+    const paper = '#c9cec6', white = css('--tile-white') || '#fdfdfa', up = '#f6df9a';
+    const ink = css('--ink') || '#232726', you = css('--you'), ai = css('--ai'), youT = '#b8cdf2', aiT = '#f3c2ad';
+    const dash = css('--dash') || '#3f9a5c', pend = css('--pending') || '#d3a21a';
+    cx.fillStyle = paper; cx.fillRect(0, 0, TW, TH);
+    for (let i = 0; i < 25; i++) {
+      const rr = (i / 5) | 0, c = i % 5, x = X(c), y = rr * CH;
+      const o = view.owner[i] || ((view.prev >>> i) & 1 ? 'you' : null);
+      cx.fillStyle = view.up[i] ? up : white; cx.fillRect(x + 3, y + 3, CW - 6, CH - 6);
+      if (o) { cx.fillStyle = o === 'you' ? youT : aiT; cx.fillRect(x + 3, y + 3, CW - 6, CH - 6); }
+      if (hover && hover.kind === 'cell' && hover.k === i && view.canAct && !view.owner[i]) { cx.fillStyle = 'rgba(211,162,26,.18)'; cx.fillRect(x + 3, y + 3, CW - 6, CH - 6); }
+      if (o && view.owner[i]) { cx.strokeStyle = o === 'you' ? you : ai; cx.lineWidth = 7; cx.strokeRect(x + 12, y + 12, CW - 24, CH - 24); }
+      if (i === view.pending) { cx.strokeStyle = pend; cx.lineWidth = 7; cx.setLineDash([16, 11]); cx.strokeRect(x + 12, y + 12, CW - 24, CH - 24); cx.setLineDash([]); }
+      if (i === view.lastInc && view.lastWho && i !== view.pending) { cx.strokeStyle = view.lastWho === 'you' ? you : ai; cx.lineWidth = 5; cx.strokeRect(x + 7, y + 7, CW - 14, CH - 14); }
+      const lab = window.__six3dDebug ? `${rr},${c}` : String(view.V[i]);
+      const m = labels[i].material, t = labelTexture(lab, view.up[i] ? '+' + view.up[i] : '');
+      if (m.map !== t) { m.map = t; m.needsUpdate = true; }
+    }
+    cx.lineCap = 'round';
+    for (const [e, st, last] of view.edges) {
+      const isHover = hover && hover.kind === 'edge' && hover.k === e && st === 'open' && view.canAct;
+      for (const [x1, y1, x2, y2] of edgeSegs(e)) {
+        if (st === 'dead' && !isHover) continue;
+        if (st === 'open') { cx.strokeStyle = isHover ? ink : dash; cx.lineWidth = isHover ? 10 : 6; cx.setLineDash(isHover ? [] : [16, 18]); }
+        else { cx.strokeStyle = st === 'you' ? you : ai; cx.lineWidth = last ? 16 : 11; cx.setLineDash([]); }
+        if (last) { cx.shadowColor = st === 'you' ? you : ai; cx.shadowBlur = 22; }
+        line(x1, y1, x2, y2);
+        cx.shadowBlur = 0;
+      }
+    }
+    cx.setLineDash([]);
+    cx.fillStyle = ink;
+    for (let rr = 0; rr <= 5; rr++) for (let c = 0; c <= 5; c++) { cx.beginPath(); cx.arc(X(c), rr * CH, 5, 0, Math.PI * 2); cx.fill(); }
+    tex.needsUpdate = true;
+    paint();
+  }
+  hub.onView = (v) => { view = v; draw(); };
+  if (hub.view) { view = hub.view; }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => draw());
+
+  // ---- size and paint ----
+  function resize() {
+    const w = box.clientWidth, h = box.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+    paint();
+  }
+  let raf = 0;
+  function paint() { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; scene.updateMatrixWorld(); fadeLabels(); renderer.render(scene, camera); }); }
+  new ResizeObserver(resize).observe(box);
+  resize(); draw();
+
+  // ---- picking: surface point → cell or nearest edge ----
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  function targetAt(ev) {
+    const rc = renderer.domElement.getBoundingClientRect();
+    ndc.set(((ev.clientX - rc.left) / rc.width) * 2 - 1, -((ev.clientY - rc.top) / rc.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObject(mesh)[0];
+    if (!hit || !hit.uv) return null;
+    const tx = (((hit.uv.x % 1) + 1) % 1) * TW, ty = (1 - (((hit.uv.y % 1) + 1) % 1)) * TH;
+    const colF = tx / CW, rowF = ty / CH;           // board coordinates (column, row), fractional
+    const c = Math.min(4, Math.floor(colF)), rr = Math.min(4, Math.floor(rowF));
+    const dc = Math.abs(colF - Math.round(colF)) * CW, dr = Math.abs(rowF - Math.round(rowF)) * CH;   // texture px to the nearest lines
+    const near = 30;
+    if (Math.min(dc, dr) < near) {
+      if (dc / CW * 2.1 < dr / CH) {        // a vertical line (between columns): the right edge of the cell on its left
+        const k = Math.round(colF) % 5;      // line between column k-1 and k
+        return { kind: 'edge', k: rr * 5 + (k + 4) % 5 };
+      }
+      const k = Math.round(rowF) % 5;
+      return { kind: 'edge', k: 25 + ((k + 4) % 5) * 5 + c };
+    }
+    return { kind: 'cell', k: rr * 5 + c };
+  }
+  // ---- drag to turn, click to play ----
+  let drag = null;
+  const el = renderer.domElement;
+  el.addEventListener('pointerdown', (ev) => { drag = { x: ev.clientX, y: ev.clientY, sx: ev.clientX, sy: ev.clientY, moved: false }; el.setPointerCapture(ev.pointerId); });
+  el.addEventListener('pointermove', (ev) => {
+    if (drag) {
+      const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+      if (Math.abs(ev.clientX - drag.sx) + Math.abs(ev.clientY - drag.sy) > 6) drag.moved = true;
+      if (drag.moved) {
+        spin.rotation.z += dx * 0.01;
+        tilt.rotation.x = Math.max(-1.55, Math.min(0.2, tilt.rotation.x + dy * 0.008));
+        drag.x = ev.clientX; drag.y = ev.clientY; paint();
+      }
+      return;
+    }
+    if (ev.pointerType !== 'mouse') return;
+    const t = targetAt(ev);
+    const same = (t && hover && t.kind === hover.kind && t.k === hover.k) || (!t && !hover);
+    if (!same) { hover = t; draw(); }
+    el.style.cursor = t && view && view.canAct ? 'pointer' : 'grab';
+  });
+  el.addEventListener('pointerup', (ev) => {
+    const d = drag; drag = null;
+    if (!d || d.moved) return;
+    const t = targetAt(ev);
+    if (t && hub.pick) hub.pick(t.kind, t.k);
+  });
+  el.addEventListener('pointerleave', () => { if (hover) { hover = null; draw(); } });
+  const reset = document.getElementById('t3reset');
+  if (reset) reset.addEventListener('click', () => { tilt.rotation.x = HOME.tilt; spin.rotation.z = HOME.spin; paint(); });
+})();
+
+</script>
 </body>
 </html>
