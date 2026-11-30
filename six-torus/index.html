@@ -66,7 +66,7 @@ h1 { font-family: var(--font-body); font-weight: 900; font-size: 20px; margin: 0
 svg#board { display: block; width: 100%; max-width: 580px; margin: 0 auto; height: auto; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .tile { stroke: none; transition: fill .25s ease; }
 .tile.w { fill: var(--tile-white); } .tile.b { fill: var(--tile-black); } .tile.up { fill: var(--tile-up); }
-.ghosts { opacity: .42; pointer-events: none; }
+.ghosts { opacity: .5; pointer-events: none; }
 .seam { fill: none; stroke: var(--ink-soft); stroke-width: 1.5; stroke-dasharray: 3 6; pointer-events: none; }
 .wrap.wide { max-width: 1220px; }
 .sheet.t3 { padding: 6px; }
@@ -93,7 +93,8 @@ body.focus .t3d { width: min(100%, calc((100dvh - 96px) * 4 / 3)); margin: 0 aut
 .tint { fill: transparent; pointer-events: none; transition: fill .3s; }
 .tint.you { fill: var(--you-tint); } .tint.ai { fill: var(--ai-tint); }
 .ring { fill: none; stroke: transparent; stroke-width: 6; pointer-events: none; }
-.ring.you { stroke: var(--you); } .ring.ai { stroke: var(--ai); }
+:root { --you-line: #2f6fe4; --ai-line: #e0521f; }
+.ring.you { stroke: var(--you-line); } .ring.ai { stroke: var(--ai-line); }
 .ring.pending { stroke: var(--pending); stroke-dasharray: 10 7; }
 .num { font-family: var(--font-hand); font-weight: 600; font-size: 58px; text-anchor: middle; dominant-baseline: central; pointer-events: none; transition: fill .25s; }
 .num.w { fill: var(--tile-white-num); } .num.b { fill: var(--tile-black-num); }
@@ -106,12 +107,12 @@ body.focus .t3d { width: min(100%, calc((100dvh - 96px) * 4 / 3)); margin: 0 aut
 .frame { fill: none; stroke: var(--ink); stroke-width: 5; stroke-linejoin: round; pointer-events: none; }
 .edge { stroke: var(--dash); stroke-width: 3.2; stroke-dasharray: 9 11; stroke-linecap: round; pointer-events: none; }
 .edge.dead { stroke: transparent; }
-.edge.drawn { stroke-dasharray: none; stroke-width: 6; }
-.edge.drawn.you { stroke: var(--you); } .edge.drawn.ai { stroke: var(--ai); }
-.edge.last { stroke-width: 9; animation: pop .5s ease, glow 1.6s ease-in-out .5s infinite; }
-.edge.last.you { filter: drop-shadow(0 0 10px var(--you)) drop-shadow(0 0 4px var(--you)); }
-.edge.last.ai { filter: drop-shadow(0 0 10px var(--ai)) drop-shadow(0 0 4px var(--ai)); }
-@keyframes pop { from { stroke-width: 18; } to { stroke-width: 9; } }
+.edge.drawn { stroke-dasharray: none; stroke-width: 8.5; }
+.edge.drawn.you { stroke: var(--you-line); } .edge.drawn.ai { stroke: var(--ai-line); }
+.edge.last { stroke-width: 11; animation: pop .5s ease, glow 1.6s ease-in-out .5s infinite; }
+.edge.last.you { filter: drop-shadow(0 0 7px var(--you-line)); }
+.edge.last.ai { filter: drop-shadow(0 0 7px var(--ai-line)); }
+@keyframes pop { from { stroke-width: 20; } to { stroke-width: 11; } }
 @keyframes glow { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 .halo { fill: none; stroke: transparent; stroke-width: 5; pointer-events: none; }
 .halo.you { stroke: var(--you); filter: drop-shadow(0 0 7px var(--you)); animation: glow 1.6s ease-in-out infinite; }
@@ -236,8 +237,8 @@ body.focus svg#board { max-width: none; width: min(100%, calc(100dvh - 96px)); h
       <p class="sub" id="subText"></p>
     </div>
     <div class="modes" role="group" aria-label="ゲームの種類" data-en-attr="aria-label:Game type">
-      <button id="modeFlip" aria-pressed="true" data-en="+1 rule">+1あり</button>
-      <button id="modeNoFlip" aria-pressed="false" data-en="Normal">ノーマル</button>
+      <button id="modeNoFlip" aria-pressed="true" data-en="Normal">ノーマル</button>
+      <button id="modeFlip" aria-pressed="false" data-en="+1 rule">+1あり</button>
     </div>
   </header>
 
@@ -306,7 +307,7 @@ body.focus svg#board { max-width: none; width: min(100%, calc(100dvh - 96px)); h
       <label><input type="checkbox" id="sound" checked><span data-en="Play sounds">打ったときの音を鳴らす</span></label>
     </fieldset>
     <section class="mapsec" aria-label="展開図" data-en-attr="aria-label:Flat map"><div class="netcap" data-en="Flat map">展開図</div>
-      <svg id="board" viewBox="-58 -58 616 616" aria-label="盤面" data-en-attr="aria-label:Board"></svg>
+      <svg id="board" viewBox="-108 -108 716 716" aria-label="盤面" data-en-attr="aria-label:Board"></svg>
     </section>
     <details>
       <summary data-en="Rules">ルール</summary>
@@ -330,8 +331,8 @@ body.focus svg#board { max-width: none; width: min(100%, calc(100dvh - 96px)); h
     <div>
       <h2 data-en="Challenges vs. the Strongest AI">最強AIへの挑戦成績</h2>
       <div class="rate">
-        <div class="card"><div class="k" data-en="+1 rule">+1あり</div><div class="pct" id="rateFlip">–</div><div class="n" id="nFlip"></div></div>
         <div class="card"><div class="k" data-en="Normal">ノーマル</div><div class="pct" id="rateNo">–</div><div class="n" id="nNo"></div></div>
+        <div class="card"><div class="k" data-en="+1 rule">+1あり</div><div class="pct" id="rateFlip">–</div><div class="n" id="nFlip"></div></div>
       </div>
       <p class="hallnote" id="oldRate" hidden></p>
       <p class="hallnote" data-en="Challengers' win rate. Only games played to the end against Strongest are counted. Undo is not available against Strongest.">挑戦者の勝率です。「最強」で最後まで指した対局だけを数えます。最強戦では「待った」は使えません。</p>
@@ -792,7 +793,7 @@ let RULES = null;
       ? L('マスを1つ+1してもいい。辺を1本引く。同じ数字だけの区画を囲い切った人がその合計をもらう。', 'Raise one cell by 1 if you like, then draw one edge. Close off a region where every cell shows the same number and you score its total.')
       : L('辺を1本ずつ交互に引く。同じ数字だけの区画を囲い切った人がその合計をもらう。', 'Take turns drawing one edge. Close off a region where every cell shows the same number and you score its total.'));
     const t = TORUS ? L('トーラス6', 'Torus 6') : '6';
-    document.title = plus ? t : t + L(' ノーマル', ' (Normal)');
+    document.title = plus ? t + L(' +1あり', ' (+1 rule)') : t;
   }
   // 記録係の答え（日本語）を英語に（部屋の案内は日本語と英語の両方を持つので、いつも英語を返す）
   function srvErrEn(s) {
@@ -836,7 +837,7 @@ let RULES = null;
   // ---- board ----
   // edges: 0..24 = right side of cell e, 25..49 = bottom side of cell e-25. On the plain board the outer ones are drawn from the start.
   const EDGES = []; for (let e = 0; e < 50; e++) if (TORUS || (e < 25 ? e % 5 !== 4 : e - 25 < 20)) EDGES.push(e);
-  const M = TORUS ? 46 : 0;   // the faded margin that shows the cells across the seam
+  const M = TORUS ? S : 0;   // the faded margin: one whole cell of what lies across the seam, all round
   if (TORUS) {
     const defs = el('defs', {}, svg), cp = el('clipPath', { id: 'seamClip' }, defs);
     el('rect', { x: -M, y: -M, width: 5 * S + 2 * M, height: 5 * S + 2 * M, rx: 10 }, cp);
@@ -867,8 +868,10 @@ let RULES = null;
     ghosts.push({ src,
       tile: el('rect', { x: x + 2, y: y + 2, width: S - 4, height: S - 4, rx: 5, class: 'tile w' }, gGhost),
       tint: el('rect', { x: x + 2, y: y + 2, width: S - 4, height: S - 4, rx: 5, class: 'tint' }, gGhost),
-      num: el('text', { x: c < 0 ? -M / 2 : c > 4 ? 5 * S + M / 2 : x + S / 2, y: (r < 0 ? -M / 2 : r > 4 ? 5 * S + M / 2 : y + S / 2) + 2, class: 'num w', style: 'font-size:30px' }, gGhost) });
+      num: el('text', { x: x + S / 2, y: y + S / 2 + 2, class: 'num w' }, gGhost) });
   }
+  // and the lines in that margin (faded copies of the real edges), so a region reads across the seam
+  const ghostEdges = [];
   const edgeLine = [], edgeHit = [];
   function edgeSeg(e, copy) {
     if (e < 25) { const r = Math.floor(e / 5), c = e % 5, x = copy ? 0 : (c + 1) * S; return [x, r * S, x, (r + 1) * S]; }
@@ -887,6 +890,16 @@ let RULES = null;
       hit.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); humanMove(e); } });
       edgeHit[e].push(hit); edgeLine[e].push(ln);
     }
+  }
+  if (TORUS) for (const e of EDGES) for (const tx of [-5, 0, 5]) for (const ty of [-5, 0, 5]) {
+    if (!tx && !ty) continue;
+    const [a1, b1, a2, b2] = edgeSeg(e, false), x1 = a1 + tx * S, y1 = b1 + ty * S, x2 = a2 + tx * S, y2 = b2 + ty * S;
+    const inMargin = (v) => v >= -S && v <= 6 * S, inMain = (v) => v >= 0 && v <= 5 * S;
+    if (![x1, y1, x2, y2].every(inMargin)) continue;
+    if ([x1, y1, x2, y2].every(inMain)) continue;                    // that one is on the board itself (the seam copies)
+    if ((x1 === x2 && (x1 === -S || x1 === 6 * S)) || (y1 === y2 && (y1 === -S || y1 === 6 * S))) continue;   // the outer rim of the margin
+    const horiz = y1 === y2;
+    ghostEdges.push({ e, ln: el('line', horiz ? { x1: x1 + 4, y1, x2: x2 - 4, y2, class: 'edge' } : { x1, y1: y1 + 4, x2, y2: y2 - 4, class: 'edge' }, gGhost) });
   }
   function labelBoard() {
     chit.forEach((h, i) => h.setAttribute('aria-label', L(`${posName(i)}のマスを+1する`, `Raise the cell at ${posName(i)} by 1`)));
@@ -912,7 +925,7 @@ let RULES = null;
   const canAct = () => !!game && !game.over && game.turn === 'you' && !game.thinking && (!game.net || netPlaying());
   const makeBoard = () => sixMakeBoard(TORUS);
 
-  let mode = (location.hash === '#normal' || location.hash === '#noflip') ? 'normal' : 'plus';
+  let mode = location.hash === '#plus' ? 'plus' : 'normal';
   function setMode(m) {
     if (roomLocked()) { netNote('オンライン対戦中は変えられません。部屋を出てから変えてください。', "You can't change this during an online game. Leave the room first."); return; }
     mode = m; try { history.replaceState(null, '', '#' + m); } catch (_) {} newGame();
@@ -984,7 +997,7 @@ let RULES = null;
     const st = game.st;
     const view = { V: V.slice(), up: V.map((v, i) => v - game.board0[i]), owner: game.cellOwner.slice(), prev: cap, pending: myTurn ? game.pending : -1,
       edges: EDGES.map(e => { const o = game.edgeOwner[e]; return [e, o ? o : RULES.edgeOpen({ Ho: st.Ho, Vo: st.Vo, U: Uv }, e) ? 'open' : 'dead', e === game.last && !!o]; }),
-      canAct: myTurn, lastInc: game.lastFlip, lastWho: game.lastWho, ownerName: { you: L('あなた', 'You'), ai: game.net ? L('相手', 'Opp') : 'AI' } };
+      canAct: myTurn,  ownerName: { you: L('あなた', 'You'), ai: game.net ? L('相手', 'Opp') : 'AI' } };
     window.__six3d.view = view;
     if (window.__six3d.onView) window.__six3d.onView(view);
   }
@@ -1192,7 +1205,6 @@ let RULES = null;
       owner[i].textContent = o === 'you' ? L('あなた', 'You') : o === 'ai' ? (game.net ? L('相手', 'Opp') : 'AI') : '';
       fmark[i].textContent = '';
       chit[i].style.display = game.plus && ((st.U >>> i) & 1) ? '' : 'none';
-      halo[i].setAttribute('class', 'halo' + (i === game.lastFlip && game.lastWho && !pend ? ' ' + game.lastWho : ''));
       if ((game.flashCap >>> i) & 1) { tint[i].classList.remove('flash'); void tint[i].getBoundingClientRect(); tint[i].classList.add('flash'); }
     }
     game.flashCap = 0;
@@ -1201,6 +1213,7 @@ let RULES = null;
       g.tint.setAttribute('class', tint[g.src].getAttribute('class').replace(' flash', ''));
       g.num.textContent = num[g.src].textContent;
     }
+    for (const g of ghostEdges) g.ln.setAttribute('class', edgeLine[g.e][0].getAttribute('class').replace(' last', ''));
     $('ptYou').textContent = game.score.you; $('ptAi').textContent = game.score.ai;
     $('whoAi').textContent = oppName(); $('fsAiName').textContent = oppName();
     $('fsYou').textContent = game.score.you; $('fsAi').textContent = game.score.ai;
@@ -1462,7 +1475,7 @@ import * as THREE from 'three';
   function draw() {
     if (!view) return;
     const paper = '#c9cec6', white = css('--tile-white') || '#fdfdfa', up = '#f6df9a';
-    const ink = css('--ink') || '#232726', you = css('--you'), ai = css('--ai'), youT = '#b8cdf2', aiT = '#f3c2ad';
+    const ink = css('--ink') || '#232726', you = css('--you-line') || '#2f6fe4', ai = css('--ai-line') || '#e0521f', youT = '#b8cdf2', aiT = '#f3c2ad';
     const dash = css('--dash') || '#3f9a5c', pend = css('--pending') || '#d3a21a';
     cx.fillStyle = paper; cx.fillRect(0, 0, TW, TH);
     for (let i = 0; i < 25; i++) {
@@ -1473,7 +1486,6 @@ import * as THREE from 'three';
       if (hover && hover.kind === 'cell' && hover.k === i && view.canAct && !view.owner[i]) { cx.fillStyle = 'rgba(211,162,26,.18)'; cx.fillRect(x + 3, y + 3, CW - 6, CH - 6); }
       if (o && view.owner[i]) { cx.strokeStyle = o === 'you' ? you : ai; cx.lineWidth = 7; cx.strokeRect(x + 12, y + 12, CW - 24, CH - 24); }
       if (i === view.pending) { cx.strokeStyle = pend; cx.lineWidth = 7; cx.setLineDash([16, 11]); cx.strokeRect(x + 12, y + 12, CW - 24, CH - 24); cx.setLineDash([]); }
-      if (i === view.lastInc && view.lastWho && i !== view.pending) { cx.strokeStyle = view.lastWho === 'you' ? you : ai; cx.lineWidth = 5; cx.strokeRect(x + 7, y + 7, CW - 14, CH - 14); }
       // the numbers are painted on the surface; the texture runs right-to-left on the donut, so each is drawn mirrored
       cx.save(); cx.translate(x + CW / 2, y + CH / 2); cx.scale(TEXT_FLIP, 1);
       cx.fillStyle = css('--tile-white-num') || '#232726'; cx.font = '600 92px "Klee One", "Zen Kaku Gothic New", sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
