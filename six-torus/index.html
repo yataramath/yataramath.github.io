@@ -73,11 +73,19 @@ svg#board { display: block; width: 100%; max-width: 580px; margin: 0 auto; heigh
 .mapsec { border-top: 1.5px solid var(--line); padding-top: 10px; }
 .mapsec svg#board { max-width: 100%; }
 .t3d { position: relative; aspect-ratio: 4 / 3; min-width: 0; max-height: calc(100dvh - 40px); }
-@media (min-width: 781px) { .sheet.t3 { position: sticky; top: 12px; } }
+.sheetcol { min-width: 0; }
+@media (min-width: 781px) { .wrap.wide { grid-template-columns: minmax(0, 1fr) 340px; } .wrap.wide > .sheetcol, .wrap.wide > aside { height: max(520px, calc(100dvh - 176px)); } .wrap.wide > aside { overflow-y: auto; padding-right: 8px; overscroll-behavior: contain; } .sheetcol > .sheet.t3 { height: 100%; } .sheetcol .t3d { height: 100%; aspect-ratio: auto; max-height: none; } }
 body.focus .t3d { width: min(100%, calc((100dvh - 96px) * 4 / 3)); margin: 0 auto; }
 .t3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
-.t3d .t3bar { position: absolute; left: 6px; right: 6px; bottom: 4px; display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-soft); pointer-events: none; }
-.t3d .t3bar button { pointer-events: auto; font-size: 12px; padding: 4px 10px; }
+.t3d .t3ctl { position: absolute; left: 10px; bottom: 10px; display: flex; flex-wrap: wrap; gap: 8px; z-index: 2; }
+.t3ctl .grp { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 12px; padding: 4px 6px 4px 12px; background: rgb(21 26 32 / .78); }
+.t3ctl .grp span { font-size: 12px; color: var(--ink-soft); margin-right: 6px; }
+.t3ctl button { border: none; background: transparent; color: var(--ink); padding: 4px 8px; border-radius: 8px; font-size: 13px; line-height: 1; }
+.t3ctl button:hover { background: rgb(255 255 255 / .08); }
+.t3ctl button svg { width: 14px; height: 14px; display: block; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.t3ctl .solo { border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px; background: rgb(21 26 32 / .78); font-weight: 700; }
+.t3d .t3hint { position: absolute; right: 12px; bottom: 10px; text-align: right; font-size: 12px; line-height: 1.6; color: var(--ink-soft); pointer-events: none; }
+@media (max-width: 640px) { .t3d .t3hint { display: none; } }
 .t3d.nogl::after { content: '立体表示を出せませんでした。展開図で遊べます。'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--ink-soft); font-size: 13px; }
 .netcap { font-size: 12px; font-weight: 700; color: var(--ink-soft); letter-spacing: .08em; margin: 0 0 6px; }
 @media (max-width: 560px) { header .t { flex: 1 1 calc(100% - 70px); } header .modes { margin-left: 66px; } }
@@ -240,8 +248,10 @@ body.focus svg#board { max-width: none; width: min(100%, calc(100dvh - 96px)); h
     <button id="fsExit" data-en="Exit full screen">全画面を閉じる</button>
   </div>
 
+  <div class="sheetcol">
   <div class="sheet t3" id="sheetBox">
-    <div class="t3d" id="t3d"><div class="t3bar"><span data-en="Drag to turn the donut">ドラッグで回せます</span><button type="button" id="t3reset" data-en="Reset view">向きを戻す</button></div></div>
+    <div class="t3d" id="t3d"><div class="t3ctl"><div class="grp"><span data-en="Roll">転がす</span><button type="button" id="t3up" aria-label="上へ転がす" data-en-attr="aria-label:Roll up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button><button type="button" id="t3down" aria-label="下へ転がす" data-en-attr="aria-label:Roll down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div><div class="grp"><span data-en="Turn">回す</span><button type="button" id="t3left" aria-label="左へ回す" data-en-attr="aria-label:Turn left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><button type="button" id="t3right" aria-label="右へ回す" data-en-attr="aria-label:Turn right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div><button type="button" class="solo" id="t3reset" data-en="Reset view">視点を戻す</button></div><div class="t3hint" data-en-html="Drag to change the view · wheel / pinch to zoom<br>Keys: W S roll · A D turn">ドラッグで向きを変える ・ ホイール / ピンチで拡大<br>キー：W S で転がす　A D で回す</div></div>
+  </div>
   </div>
 
   <aside>
@@ -1494,13 +1504,15 @@ import * as THREE from 'three';
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => draw());
 
   // ---- size and paint ----
+  let baseDist = 10, zoom = 1;
   function resize() {
     const w = box.clientWidth, h = box.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h; camera.updateProjectionMatrix();
     const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    camera.position.set(0, 0, Math.max(3.05 / tv, 3.15 / (tv * camera.aspect)));
+    baseDist = Math.max(3.05 / tv, 3.15 / (tv * camera.aspect));
+    camera.position.set(0, 0, baseDist * zoom);
     paint();
   }
   let raf = 0;
@@ -1516,7 +1528,8 @@ import * as THREE from 'three';
     ray.setFromCamera(ndc, camera);
     const hit = ray.intersectObject(mesh)[0];
     if (!hit || !hit.uv) return null;
-    const tx = (((hit.uv.x % 1) + 1) % 1) * TW, ty = (1 - (((hit.uv.y % 1) + 1) % 1)) * TH;
+    const fr = v => ((v % 1) + 1) % 1;
+    const tx = fr(hit.uv.x + tex.offset.x) * TW, ty = (1 - fr(hit.uv.y + tex.offset.y)) * TH;
     const colF = tx / CW, rowF = ty / CH;           // board coordinates (column, row), fractional
     const c = Math.min(4, Math.floor(colF)), rr = Math.min(4, Math.floor(rowF));
     const dc = Math.abs(colF - Math.round(colF)) * CW, dr = Math.abs(rowF - Math.round(rowF)) * CH;   // texture px to the nearest lines
@@ -1531,11 +1544,18 @@ import * as THREE from 'three';
     }
     return { kind: 'cell', k: rr * 5 + c };
   }
-  // ---- drag to turn, click to play ----
+  // ---- drag to turn, two fingers to zoom, click to play ----
   let drag = null;
-  const el = renderer.domElement;
-  el.addEventListener('pointerdown', (ev) => { drag = { x: ev.clientX, y: ev.clientY, sx: ev.clientX, sy: ev.clientY, moved: false }; el.setPointerCapture(ev.pointerId); });
+  const el = renderer.domElement, touches = new Map();
+  let pinch = null;
+  el.addEventListener('pointerdown', (ev) => {
+    touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (touches.size === 2) { const [a, b] = [...touches.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: zoom }; drag = null; return; }
+    drag = { x: ev.clientX, y: ev.clientY, sx: ev.clientX, sy: ev.clientY, moved: false }; el.setPointerCapture(ev.pointerId);
+  });
   el.addEventListener('pointermove', (ev) => {
+    if (touches.has(ev.pointerId)) touches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (pinch && touches.size === 2) { const [a, b] = [...touches.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); setZoom(pinch.z * pinch.d / Math.max(20, d)); return; }
     if (drag) {
       const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
       if (Math.abs(ev.clientX - drag.sx) + Math.abs(ev.clientY - drag.sy) > 6) drag.moved = true;
@@ -1552,15 +1572,46 @@ import * as THREE from 'three';
     if (!same) { hover = t; draw(); }
     el.style.cursor = t && view && view.canAct ? 'pointer' : 'grab';
   });
-  el.addEventListener('pointerup', (ev) => {
+  const lift = (ev) => {
+    touches.delete(ev.pointerId);
+    if (pinch) { if (touches.size < 2) pinch = null; drag = null; return; }
     const d = drag; drag = null;
-    if (!d || d.moved) return;
+    if (!d || d.moved || ev.type === 'pointercancel') return;
     const t = targetAt(ev);
     if (t && hub.pick) hub.pick(t.kind, t.k);
+  };
+  el.addEventListener('pointerup', lift);
+  el.addEventListener('pointercancel', lift);
+  function setZoom(z) { zoom = Math.max(0.55, Math.min(1.7, z)); camera.position.set(0, 0, baseDist * zoom); paint(); }
+  el.addEventListener('wheel', (ev) => { ev.preventDefault(); setZoom(zoom * Math.exp(ev.deltaY * 0.0012)); }, { passive: false });
+  // ---- buttons and keys: roll the board round the tube (転がす), turn it round the hole (回す) ----
+  let anim = null;
+  function animTo(o) {
+    const from = { tilt: tilt.rotation.x, spin: spin.rotation.z, roll: tex.offset.y, zoom }, to = Object.assign({}, from, o), t0 = performance.now(), dur = 340;
+    const step = (now) => {
+      const t = Math.min(1, (now - t0) / dur), e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      tilt.rotation.x = from.tilt + (to.tilt - from.tilt) * e; spin.rotation.z = from.spin + (to.spin - from.spin) * e;
+      tex.offset.y = from.roll + (to.roll - from.roll) * e; zoom = from.zoom + (to.zoom - from.zoom) * e;
+      camera.position.set(0, 0, baseDist * zoom);
+      renderer.render(scene, camera);
+      if (t < 1) anim = requestAnimationFrame(step); else anim = null;
+    };
+    if (anim) cancelAnimationFrame(anim);
+    anim = requestAnimationFrame(step);
+  }
+  const target = { roll: 0, spin: HOME.spin };
+  const roll = (d) => { target.roll = Math.round(tex.offset.y * 5) / 5 + d / 5; animTo({ roll: target.roll }); };
+  const turn = (d) => { target.spin = spin.rotation.z + d * 2 * Math.PI / 5; animTo({ spin: target.spin }); };
+  const on = (id, fn) => { const b = document.getElementById(id); if (b) b.addEventListener('click', fn); };
+  on('t3up', () => roll(1)); on('t3down', () => roll(-1)); on('t3left', () => turn(-1)); on('t3right', () => turn(1));
+  document.addEventListener('keydown', (ev) => {
+    if (ev.ctrlKey || ev.metaKey || ev.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) return;
+    const k = ev.key.toLowerCase();
+    if (k === 'w') roll(1); else if (k === 's') roll(-1); else if (k === 'a') turn(-1); else if (k === 'd') turn(1); else return;
+    ev.preventDefault();
   });
   el.addEventListener('pointerleave', () => { if (hover) { hover = null; draw(); } });
-  const reset = document.getElementById('t3reset');
-  if (reset) reset.addEventListener('click', () => { tilt.rotation.x = HOME.tilt; spin.rotation.z = HOME.spin; paint(); });
+  on('t3reset', () => { const turns = Math.round((spin.rotation.z - HOME.spin) / (2 * Math.PI)); animTo({ tilt: HOME.tilt, spin: HOME.spin + turns * 2 * Math.PI, roll: Math.round(tex.offset.y), zoom: 1 }); });
 })();
 
 </script>
