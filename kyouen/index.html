@@ -444,11 +444,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-// 共円 (dim 2: 11×11 points, 4 stones on one circle or line) and 共球 (dim 3: 6×6×6 points, 5 stones on one sphere or plane).
+// 共円 (dim 2: 11×11 points, 4 stones on one circle or line) and 共球 (dim 3: 5×5×5 points, 5 stones on one sphere or plane).
 // Both players place the same stones in turn. Right after the opponent places a stone, you may call out ("指摘") a
 // 共円/共球 that includes that stone: if it is real, the stone is taken off and its owner gets a strike. 3 strikes lose.
 function createKyouen(dim) {
-  const W = dim === 2 ? 11 : 6, H = W, D = dim === 2 ? 1 : 6, NN = W * H * D, CALL = NN, NEED = dim === 2 ? 4 : 5, LIMIT = 3, MAXPLY = 400;
+  const W = dim === 2 ? 11 : 5, H = W, D = dim === 2 ? 1 : 5, NN = W * H * D, CALL = NN, NEED = dim === 2 ? 4 : 5, LIMIT = 3, MAXPLY = 400;
   const X = new Int8Array(NN), Y = new Int8Array(NN), Z = new Int8Array(NN);
   for (let k = 0; k < NN; k++) { X[k] = k % W; Y[k] = ((k / W) | 0) % H; Z[k] = (k / (W * H)) | 0; }
   const idx = (x, y, z = 0) => z * W * H + y * W + x, xyz = k => [X[k], Y[k], Z[k]];
@@ -570,7 +570,12 @@ function createKyouen(dim) {
       for (let a = 0; a < 3; a++) if (P.every(p => p[a] === P[0][a])) return 'planeAxis';
       return 'plane';
     }
-    for (let i = 0; i < 5; i++) if (ring4(ks.filter((_, j) => j !== i))) return 'ring';   // four on one circle + any stone
+    for (let i = 0; i < 5; i++) {   // four on one circle + any stone; a rectangle/trapezoid lying in a layer (or upright) is the easy kind
+      const sub = ks.filter((_, j) => j !== i);
+      if (!ring4(sub)) continue;
+      const same = a => sub.every(k => a(k) === a(sub[0]));
+      return same(k => X[k]) || same(k => Y[k]) || same(k => Z[k]) ? 'ringAxis' : 'ring';
+    }
     const sp = sphere(P), half = v => Math.abs(2 * v - Math.round(2 * v)) < 1e-9;
     return sp.c.every(half) ? 'sym' : 'complex';
   }
@@ -609,7 +614,7 @@ function createKyouen(dim) {
       const cen = [0, 1, 2].map(a => P.reduce((s, p) => s + p[a], 0) / 5);
       return { type: 'plane', n, c: cen, pts: P };
     }
-    if (kind === 'ring') {   // draw the circle (or line) of the four, not the huge sphere they make with the fifth
+    if (kind === 'ring' || kind === 'ringAxis') {   // draw the circle (or line) of the four, not the huge sphere they make with the fifth
       for (let i = 0; i < 5; i++) {
         const sub = ks.filter((_, j) => j !== i); if (!ring4(sub)) continue;
         const Q = sub.map(k => [X[k], Y[k], Z[k]]), sub3 = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
@@ -667,11 +672,27 @@ function createKyouen(dim) {
     strong: { line: 1, trapAxis: 1, trap: 0.9, sym: 0.5, complex: 0.1 },
     max: { line: 1, trapAxis: 1, trap: 1, sym: 1, complex: 0.3 }
   } : {
-    normal: { planeAxis: 0.9, plane: 0.3, ring: 0.3, sym: 0.2, complex: 0.05 },
-    strong: { planeAxis: 1, plane: 0.8, ring: 0.8, sym: 0.6, complex: 0.25 },
-    max: { planeAxis: 1, plane: 1, ring: 1, sym: 1, complex: 0.75 }
+    normal: { planeAxis: 0.9, plane: 0.3, ringAxis: 0.6, ring: 0.3, sym: 0.2, complex: 0.05 },
+    strong: { planeAxis: 1, plane: 0.8, ringAxis: 1, ring: 0.8, sym: 0.6, complex: 0.25 },
+    max: { planeAxis: 1, plane: 1, ringAxis: 1, ring: 1, sym: 1, complex: 0.75 }
   };
-  const AVOID_BONUS = { normal: 0, strong: 0.05, max: 0.2 };   // when placing it is a bit more careful than when calling
+  const AVOID_BONUS = { normal: 0, strong: 0.05, max: 0.2 };
+  // planned slips: from which ply, how often per move, and how hard the 1st / 2nd / 3rd one is
+  const TIER = dim === 2
+    ? { easy: ['line', 'trapAxis'], medium: ['trap', 'sym'], hard: ['complex'] }
+    : { easy: ['planeAxis', 'ringAxis'], medium: ['plane', 'ring'], hard: ['sym', 'complex'] };
+  const RANK = dim === 2 ? { line: 0, trapAxis: 0, trap: 1, sym: 1.4, complex: 2 } : { planeAxis: 0, ringAxis: 0.3, plane: 1, ring: 1, sym: 2, complex: 2 };
+  const TARGET = { easy: 0, medium: 1, hard: 2 };
+  // the 共球 board fills up fast, so there the CPU slips earlier and more often
+  const SLIP = dim === 2 ? {
+    normal: { from: 3, p: 0.55, tiers: ['easy', 'easy', 'medium'] },
+    strong: { from: 4, p: 0.42, tiers: ['easy', 'medium', 'hard'] },
+    max: { from: 5, p: 0.34, tiers: ['easy', 'medium', 'hard'] }
+  } : {
+    normal: { from: 2, p: 0.75, tiers: ['easy', 'easy', 'medium'] },
+    strong: { from: 2, p: 0.65, tiers: ['easy', 'medium', 'hard'] },
+    max: { from: 2, p: 0.6, tiers: ['easy', 'medium', 'hard'] }
+  };   // when placing it is a bit more careful than when calling
   function rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
   function think(req) {
     const t0 = Date.now(), pos = decodePos(req.pos), lv = SEE[req.level] ? req.level : 'normal', see = SEE[lv];
@@ -683,14 +704,25 @@ function createKyouen(dim) {
     }
     const empties = legalMoves(pos);
     if (!empties.length) return { move: null, score: 0, depth: 0, nodes: 0, ms: 0, pv: [] };
-    // 2. how risky each empty point looks to us: the sets it would make, weighted by how easy they are to see
-    const risk = new Map(), noticed = new Map();
+    // 2. the shapes each empty point would make
+    const risk = new Map(), made = new Map();
     for (const p of empties) {
       const sets = setsWith([...stones, p], p, dim === 2 ? 60 : 40);
-      let r = 0, seen = false;
-      for (const ks of sets) { const kd = kindOf(ks), q = Math.min(1, see[kd] + AVOID_BONUS[lv]); r += q; if (rnd() < q) seen = true; }
-      risk.set(p, r); noticed.set(p, seen);
+      let r = 0; const kinds = new Set();
+      for (const ks of sets) { const kd = kindOf(ks); kinds.add(kd); r += Math.min(1, see[kd] + AVOID_BONUS[lv]); }
+      risk.set(p, r); made.set(p, kinds);
     }
+    /* 3. the CPU slips on purpose, and its slips get harder: the 1st shape it leaves is easy to spot, the 2nd so-so,
+          the 3rd hard (by how many strikes it already has). Otherwise it never makes a shape it could avoid. */
+    const mine = pos.strikes[pos.turn === 1 ? 0 : 1];
+    const plan = SLIP[lv], tier = plan.tiers[Math.min(mine, 2)];
+    const slipOf = t => empties.filter(p => { const k = made.get(p); return k.size && [...k].every(x => TIER[t].includes(x)); });
+    if (pos.ply >= plan.from && rnd() < plan.p) {
+      let cand = slipOf(tier);
+      if (!cand.length && tier === 'hard') cand = slipOf('medium');
+      if (cand.length) { const m = cand[(rnd() * cand.length) | 0]; return { move: m, slip: tier, score: 0, depth: 1, nodes: empties.length, ms: Date.now() - t0, pv: [m] }; }
+    }
+    const noticed = new Map(empties.map(p => [p, made.get(p).size > 0]));
     let safe = empties.filter(p => !noticed.get(p));
     // 3. among the safe points: the strong ones also try to leave the opponent few safe points
     let best;
@@ -708,9 +740,13 @@ function createKyouen(dim) {
         if (Date.now() - t0 > (lv === 'max' ? 2500 : 1200)) break;
       }
     } else if (safe.length) best = safe[(rnd() * safe.length) | 0];
-    else {   // no point looks safe: take the one whose sets look hardest to spot
-      let bestR = Infinity;
-      for (const p of empties) { const r = risk.get(p) + rnd() * 0.01; if (r < bestR) { bestR = r; best = p; } }
+    else {   // no safe point: the shape closest to the planned difficulty (judged by the easiest shape it makes)
+      const want = TARGET[tier];
+      let bestD = Infinity;
+      for (const p of empties) {
+        const d = Math.abs(Math.min(...[...made.get(p)].map(k => RANK[k])) - want) + rnd() * 0.3;
+        if (d < bestD) { bestD = d; best = p; }
+      }
     }
     return { move: best, score: 0, depth: 1, nodes: empties.length, ms: Date.now() - t0, pv: [best] };
   }
@@ -731,10 +767,10 @@ const GAME = ((DIM) => {
   return {
     id: FLAT ? 'kyouen' : 'kyoukyu', storeKey: FLAT ? 'kyouen' : 'kyoukyu', title: FLAT ? ['共円', 'Kyōen'] : ['共球', 'Kyōkyū'],
     engineName: `((T) => createKyouen(${DIM}))`, engineSource: createKyouen.toString(), create: () => createKyouen(DIM),
-    variants: [{ key: 'std', T: 0, name: () => FLAT ? L('共円 11×11', 'Kyōen 11×11') : L('共球 6×6×6', 'Kyōkyū 6×6×6'), tag: null }],
+    variants: [{ key: 'std', T: 0, name: () => FLAT ? L('共円 11×11', 'Kyōen 11×11') : L('共球 5×5×5', 'Kyōkyū 5×5×5'), tag: null }],
     W, H, D, KING: 99, placement: true, CALL: E0.CALL, NEED, ponder: false,
     view: FLAT ? { elev: 1.0, halfW: 7.0, halfH: 7.1, spacing: 1, stoneHex: 0x23272e, lineHex: 0x6b4a22, callHex: 0x3ee08f }
-      : { elev: 0.45, halfW: 5.6, halfH: 5.8, spacing: 1.2, stoneHex: 0x2b3038, lineHex: 0x9fb3c8, callHex: 0x3ee08f },
+      : { elev: 0.45, halfW: 4.7, halfH: 4.9, spacing: 1.25, stoneHex: 0x2b3038, lineHex: 0x9fb3c8, callHex: 0x3ee08f },
     light: { sky: 0xf6efe4, ground: 0x2a2219 },
     accentHex: 0x4fb3ff, lastHex: 0xf2c14e, capLift: 0,
     sound: { rate: 1.0, gain: 1.4, lowpass: 0 },
@@ -763,10 +799,10 @@ const GAME = ((DIM) => {
       return { ja: `${who[0]} ${sq(info.to)}`, en: `${who[1]} ${sq(info.to)}` };
     },
     reasonText: r => ({ strikes: L('バツ3つ', 'three strikes'), full: L('盤が埋まった', 'board full'), limit: L('手数の上限', 'move limit'), resign: L('投了', 'resignation') })[r] || '',
-    brandDims: () => FLAT ? L(['11 × 11 = 121の点', '4つが同じ円に乗ったら指摘'], ['11 × 11 = 121 points', 'call out 4 on one circle']) : L(['6 × 6 × 6 = 216の点', '5つが同じ球面に乗ったら指摘'], ['6 × 6 × 6 = 216 points', 'call out 5 on one sphere']),
+    brandDims: () => FLAT ? L(['11 × 11 = 121の点', '4つが同じ円に乗ったら指摘'], ['11 × 11 = 121 points', 'call out 4 on one circle']) : L(['5 × 5 × 5 = 125の点', '5つが同じ球面に乗ったら指摘'], ['5 × 5 × 5 = 125 points', 'call out 5 on one sphere']),
     variantNote: () => '',
     netNote: () => FLAT ? L('点を押すと石を置きます。相手が置いた直後に「共円を指摘」を押して、その石と同じ円に乗る石を3つ選ぶと指摘できます。', 'Tap a point to place a stone. Right after your opponent places one, press “Call out” and pick the 3 stones that share a circle with it.')
-      : L('上から1段目〜6段目。点を押すと石を置きます。相手が置いた直後に「共球を指摘」を押して、その石と同じ球面に乗る石を4つ選ぶと指摘できます。', 'Layers 1 (top) to 6. Tap a point to place a stone. Right after your opponent places one, press “Call out” and pick the 4 stones that share a sphere with it.'),
+      : L('上から1段目〜5段目。点を押すと石を置きます。相手が置いた直後に「共球を指摘」を押して、その石と同じ球面に乗る石を4つ選ぶと指摘できます。', 'Layers 1 (top) to 5. Tap a point to place a stone. Right after your opponent places one, press “Call out” and pick the 4 stones that share a sphere with it.'),
     statusHint(g, canCall) {
       if (!canCall) return '';
       return FLAT ? L('相手の石と同じ円（直線も）に乗る4つがあれば、今なら指摘できます。', 'If their stone makes 4 on one circle (or line), you can call it out now.')
@@ -782,12 +818,12 @@ const GAME = ((DIM) => {
     onlineIntro: c1 => L(`同じ部屋の名前を入れた2人で対戦できます。先に入った人が${c1}です。`, `Two people who enter the same room name play each other. Whoever joins first plays ${c1}.`),
     modeNote: m => ({
       pvp: L('ひとつの画面で、ふたりが交互に石を置きます。指摘も同じ画面でどうぞ。', 'Two players take turns on one screen, calling out on the same screen.'),
-      normal: FLAT ? L('直線と、まっすぐ並んだ長方形・台形くらいなら気づきます。', 'Notices lines and upright rectangles/trapezoids, mostly.')
-        : L('同じ段の中の平面くらいなら気づきます。', 'Notices five in one layer, mostly.'),
-      strong: FLAT ? L('等脚台形ならどの向きでも気づきます。八角形型の円は半分くらい。', 'Spots isosceles trapezoids in any direction; octagon-type circles about half the time.')
-        : L('斜めの平面や、同じ円に乗る4つにもたいてい気づきます。球面は半分くらい。', 'Usually spots slanted planes and four on one circle; spheres about half the time.'),
-      max: FLAT ? L('等脚台形と八角形型の円は、大きくても必ず見つけます。それ以外のかたよった円には、たまにしか気づきません。勝つと名前が残ります。', 'Always finds isosceles trapezoids and octagon-type circles, however big; lopsided circles it only sometimes notices. Beat it and your name goes in the hall of fame.')
-        : L('平面・同じ円に乗る4つ・対称な球面は必ず見つけます。それ以外の球面はときどき見逃します。勝つと名前が残ります。', 'Always finds planes, four on one circle and the symmetric spheres; now and then misses other spheres. Beat it and your name goes in the hall of fame.')
+      normal: FLAT ? L('あなたの共円には、直線とまっすぐな長方形くらいしか気づきません。', 'Of your Kyōen, it notices lines and upright rectangles, mostly.')
+        : L('あなたの共球には、同じ段の中の形くらいしか気づきません。', 'Of your Kyōkyū, it mostly notices only shapes within one layer.'),
+      strong: FLAT ? L('等脚台形ならどの向きでも気づきます。', 'Spots isosceles trapezoids in any direction.')
+        : L('斜めの平面や、斜めの円に乗る4つにもたいてい気づきます。', 'Usually spots slanted planes and four on a slanted circle.'),
+      max: FLAT ? L('等脚台形と八角形型の円は、大きくても必ず見つけます。勝つと名前が残ります。', 'Always finds isosceles trapezoids and octagon-type circles, however big. Beat it and your name goes in the hall of fame.')
+        : L('平面・円に乗る4つ・対称な球面は必ず見つけます。勝つと名前が残ります。', 'Always finds planes, four on a circle and symmetric spheres. Beat it and your name goes in the hall of fame.')
     })[m],
     rules: () => FLAT ? (LANG === 'en' ? [
       'An 11 × 11 grid of points (121). The two players take turns placing <b>the same stones</b> on empty points.',
@@ -804,14 +840,14 @@ const GAME = ((DIM) => {
       '見つけやすいのは等脚台形（長方形・正方形も）。次に八角形型の円（中心が点の上・マスの真ん中・辺の真ん中にあって、点が対称に乗る円）。いちばん見つけにくいのは、中心がそれ以外の場所にある、かたよった円です。',
       '<b>最強</b>に勝つと名前を残せます。最強戦は待ったなしです。'
     ]) : (LANG === 'en' ? [
-      'A 6 × 6 × 6 cube of points (216). The two players take turns placing <b>the same stones</b>.',
+      'A 5 × 5 × 5 cube of points (125). The two players take turns placing <b>the same stones</b>.',
       'When 5 stones lie on one sphere — a flat plane counts too — that is a <b>Kyōkyū</b>. Like Kyōen, it only counts when the other player <b>calls it out</b>, right after the stone that makes it, picking the other 4 stones. One try per stone.',
       'A correct call takes the stone off and gives its owner a <b>strike</b>; the caller then places. <b>Three strikes and you lose.</b> If the cube fills up, fewer strikes wins.',
       'Any 4 points lie on some sphere or plane, so 5 is where it starts. Planes are everywhere — not only the layers.',
       'Watch out: if the stone just placed makes <b>4 on one circle</b> (or line) — a rectangle, an isosceles trapezoid, in any plane — that is already a Kyōkyū, since a circle and any fifth point always lie on one sphere or plane. Call it with those 4 plus any other stone. (Four that were already on a circle before the last stone do not count.)',
       'Beat the <b>Strongest</b> CPU to put your name in the hall of fame. No undo against the Strongest.'
     ] : [
-      '6 × 6 × 6 の立体の点（216か所）に、2人が<b>同じ石</b>を交互に置いていきます。',
+      '5 × 5 × 5 の立体の点（125か所）に、2人が<b>同じ石</b>を交互に置いていきます。',
       '5つの石が同じ球面の上に並んだら<b>共球</b>（平面も球面とみなします）。共円と同じく、<b>相手に指摘されたら</b>アウト。指摘できるのは置いた直後の石を含むものだけで、残りの4つの石を選びます。1つの石への指摘は1回まで。',
       '指摘が当たったら、その石は取り除かれ、置いた人に<b>バツ1つ</b>。指摘した人はそのまま自分の石を置きます。<b>バツ3つで負け</b>。点が全部埋まったら、バツの少ないほうの勝ち。',
       'どんな4点も、どれかの球面か平面に乗ります。だから5つから。平面は段の中だけでなく、斜めにもたくさんあります。',

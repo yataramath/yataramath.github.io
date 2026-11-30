@@ -439,6 +439,8 @@ function createRittaiShogi() {
   const W = 5, H = 5, D = 5, NN = 125, T = 0, PRO0 = 15625, DROP0 = 31250, ND = 26;
   const clock = () => (typeof performance !== 'undefined' && performance && typeof performance.now === 'function') ? performance.now() : Date.now();
   const idx = (x, y, z) => z * 25 + y * 5 + x;
+  // トライ: a king that reaches the square where the enemy king started, and cannot be taken there at once, wins
+  const TRY = [idx(2, 0, 2), idx(2, 4, 2)];   // [black's goal, white's goal]
   const xyz = k => [k % 5, ((k / 5) | 0) % 5, (k / 25) | 0];
   const inCube = (x, y, z) => x >= 0 && x < 5 && y >= 0 && y < 5 && z >= 0 && z < 5;
 
@@ -1126,6 +1128,7 @@ function createRittaiShogi() {
     if ((nodes & 2047) === 0) checkTime();
     if (stopFlag) return 0;
     const s = stm, inChk = CHKF[ply] === 1;
+    if (ply > 0 && kingSq[s ^ 1] === TRY[s ^ 1] && !attacked(kingSq[s ^ 1], s)) return ply - MATE;
     if (ply >= MAXPLY - 2) return evaluate();
     const te = ttProbe();
     let ttm = 0;
@@ -1189,6 +1192,7 @@ function createRittaiShogi() {
     if (stopFlag) return 0;
     const s = stm, inChk = CHKF[ply] === 1;
     RC[rp] = inChk ? 1 : 0;
+    if (ply > 0 && kingSq[s ^ 1] === TRY[s ^ 1] && !attacked(kingSq[s ^ 1], s)) return ply - MATE;
     if (ply > 0) {
       const r = repCheck(ply);
       if (r !== NOREP) return r;
@@ -1587,6 +1591,7 @@ function createRittaiShogi() {
     loadPos(pos);
     if (kingSq[stm] < 0) return { winner: -pos.turn, reason: 'king' };
     if (kingSq[stm ^ 1] < 0) return { winner: pos.turn, reason: 'king' };
+    if (kingSq[stm ^ 1] === TRY[stm ^ 1] && !attacked(kingSq[stm ^ 1], stm)) return { winner: -pos.turn, reason: 'try' };
     if (!hasSafeMove()) return { winner: -pos.turn, reason: 'mate' };
     const ks = pos.keys || [], cs = pos.checks || [], last = ks.length - 1;
     if (last >= 0) {
@@ -1811,7 +1816,7 @@ const GAME = (() => {
       return { ja: `${mark}${sqJa(info.to)}${nm}${info.promo ? '成' : ''}`, en: `${mark}${LETTER[t]} ${sqEn(info.from)}${info.captured ? 'x' : '-'}${sqEn(info.to)}${info.promo ? '+' : ''}` };
     },
     announceCheck: false,     // as in the app: checks are not announced
-    reasonText: r => ({ king: L('玉を取った', 'king captured'), mate: L('詰み', 'checkmate'), sennichite: L('千日手', 'fourfold repetition'),
+    reasonText: r => ({ king: L('玉を取った', 'king captured'), try: L('トライ', 'try'), mate: L('詰み', 'checkmate'), sennichite: L('千日手', 'fourfold repetition'),
       perpetual: L('連続王手の千日手', 'perpetual check'), limit: L('手数の上限', 'move limit'), resign: L('投了', 'resignation') })[r] || '',
     brandDims: () => L(['5段 × 5 × 5 = 125マス', '王手は知らせません'], ['5 layers × 5 × 5 = 125 squares', 'checks are not announced']),
     variantNote: () => '',
@@ -1829,6 +1834,7 @@ const GAME = (() => {
       'Promotion: in the far <b>two</b> rows (on any layer). Promoted pawn, lance, knight and silver all move like a gold. A pawn or lance on the last row and a knight on the last two rows must promote.',
       'Captured pieces can be dropped. No two unpromoted pawns of yours on the same file of the same layer.',
       '<b>Checks are not announced</b>, and you may even move your king into danger — if the king is taken, that side loses. When a player can no longer avoid losing the king, it is checkmate and the game ends there.',
+      '<b>Try</b>: if your king reaches the square where the enemy king started (the centre of the enemy camp) and cannot be taken there at once, you win.',
       'For this site: fourfold repetition is a draw (unless one side checked all the way — that side loses), and 600 moves is a draw. Sente moves first.',
       'Beat the <b>Strongest</b> CPU to put your name in the hall of fame. No undo against the Strongest.',
       'The piece sound is based on the stone sounds from <a href="https://github.com/SabakiHQ/Sabaki" target="_blank" rel="noopener">Sabaki</a> (MIT License, © Yichuan Shen).'
@@ -1841,6 +1847,7 @@ const GAME = (() => {
       '成れるのは相手側の<b>奥の2列</b>（どの段でも）。成った歩・香・桂・銀はすべて金の動き。行き所がなくなる歩・香（一番奥）と桂（奥2列）は必ず成ります。',
       '取った駒は打てます。二歩は「同じ段の同じ筋」に自分の歩が2枚になると反則です。',
       '<b>王手は知らせません</b>。玉を取られる場所に動くこともできて、玉を取られたら負け。もう玉を取られるのを防げなくなったら、その時点で詰みとして終わります。',
+      '<b>トライ</b>：自分の玉が、相手の玉がはじめにいたマス（相手の陣のまん中）に着いたら勝ち。ただし、着いたマスで相手にすぐ取られてしまう場合は勝ちになりません。',
       'サイト版だけのルール：千日手（同じ局面4回）は引き分け（連続王手の千日手は王手をかけ続けた側の負け）。600手で引き分け。先手から指します。',
       '<b>最強</b>に勝つと名前を残せます。最強戦は待ったなしです。',
       '駒の音は <a href="https://github.com/SabakiHQ/Sabaki" target="_blank" rel="noopener">Sabaki</a> の碁石の音（MIT License, © Yichuan Shen）をもとにしています。'
