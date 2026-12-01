@@ -32,7 +32,7 @@
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.7}
 .space{position:fixed;inset:0;z-index:-1;overflow:hidden;background:var(--bg)}
-.space video,.space img{position:absolute;inset:-2%;width:104%;height:104%;object-fit:cover;opacity:.3;filter:saturate(.9) hue-rotate(8deg);transition:opacity 1.2s}
+.space video,.space img{position:absolute;inset:-2%;width:104%;height:104%;object-fit:cover;opacity:.3;transition:opacity 1.2s;backface-visibility:hidden}
 .space video{opacity:0}
 .space img{opacity:.36;animation:spaceDrift 38s ease-in-out infinite alternate;will-change:transform}
 .space::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 82% 72% at 60% 25%,rgb(12 15 22 / .1),rgb(12 15 22 / .72) 70%,rgb(12 15 22 / .88))}
@@ -136,7 +136,7 @@ footer p{margin:0}
   const space = document.querySelector('.space'), v = space && space.querySelector('video'), img = space && space.querySelector('img');
   if (!v || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   v.muted = true; v.defaultMuted = true;
-  const STILL = img.getAttribute('src'), LOOP = './img/hero-loop.webp', t0 = Date.now();
+  const STILL = img.getAttribute('src'), LOOP = './img/hero-loop.webp?v=2', t0 = Date.now();
   let refused = false, loopAsked = false, last = -1, idle = 0;
   const tryPlay = () => { try { const p = v.play(); if (p && p.catch) p.catch(() => { refused = true; }); } catch (e) { refused = true; } };
   const useLoop = () => {
