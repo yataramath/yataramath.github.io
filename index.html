@@ -33,18 +33,20 @@
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.7}
 .space{position:fixed;inset:0;z-index:-1;overflow:hidden;background:var(--bg)}
 .space video,.space img{position:absolute;inset:-2%;width:104%;height:104%;object-fit:cover;opacity:.3;filter:saturate(.9) hue-rotate(8deg);transition:opacity 1.2s}
-.space img{opacity:.24}
-.space::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 80% 70% at 60% 25%,rgb(12 15 22 / .15),rgb(12 15 22 / .78) 70%,rgb(12 15 22 / .92))}
+.space video{opacity:0}
+.space img{opacity:.36;animation:spaceDrift 38s ease-in-out infinite alternate;will-change:transform}
+.space::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 82% 72% at 60% 25%,rgb(12 15 22 / .1),rgb(12 15 22 / .72) 70%,rgb(12 15 22 / .88))}
 /* Safari draws a play button on a video it was not allowed to start: never show it, and never let the video take clicks */
 .space video{pointer-events:none}
 .space video::-webkit-media-controls,.space video::-webkit-media-controls-panel,.space video::-webkit-media-controls-overlay-play-button,.space video::-webkit-media-controls-start-playback-button{display:none!important;-webkit-appearance:none;opacity:0!important}
-/* while the video runs, the still picture under it steps aside */
-.space.live img{opacity:0;transition:opacity 1.2s}
-/* if the browser will not play it (Low Power Mode, auto-play turned off), the still picture drifts slowly instead */
-.space.still video{opacity:0}
-.space.still img{opacity:.3;animation:spaceDrift 38s ease-in-out infinite alternate;will-change:transform}
+/* the video is shown only while it is really moving (so a stopped video, and any play button drawn on it, never shows);
+   otherwise the still picture drifts slowly in its place */
+.space.live video{opacity:.37}
+.space.live img{opacity:0}
+/* the same loop as an animated picture, for browsers that will not play the video: pictures move even then */
+.space.anim img{animation:none;transform:none}
 @keyframes spaceDrift{from{transform:scale(1.03) rotate(-1.2deg) translate(-.6%,-.4%)}to{transform:scale(1.13) rotate(2.2deg) translate(.8%,.6%)}}
-@media (prefers-reduced-motion: reduce){.space video{display:none}.space.still img{animation:none}}
+@media (prefers-reduced-motion: reduce){.space video{display:none}.space img{animation:none}}
 a{color:inherit}
 .wrap{max-width:1120px;margin:0 auto;padding-inline:16px}
 header.top{padding-block:44px 28px;display:grid;gap:10px}
@@ -128,20 +130,39 @@ footer p{margin:0}
   </video>
 </div>
 <script>
-/* start the background video; if the browser refuses, let the still picture drift, and try again on the first touch */
+/* the background video: show it only while its time is really moving. If the browser will not play it
+   (Low Power Mode, auto-play turned off), show the same loop as an animated picture, and keep trying the video on any touch. */
 (function () {
-  const space = document.querySelector('.space'), v = space.querySelector('video');
+  const space = document.querySelector('.space'), v = space && space.querySelector('video'), img = space && space.querySelector('img');
   if (!v || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  v.muted = true; v.defaultMuted = true; v.setAttribute('muted', '');
-  let ok = false;
-  v.addEventListener('playing', () => { ok = true; space.classList.remove('still'); space.classList.add('live'); });
-  const still = () => { if (!ok) space.classList.add('still'); };
-  const tryPlay = () => { const p = v.play(); if (p && p.catch) p.catch(still); };
+  v.muted = true; v.defaultMuted = true;
+  const STILL = img.getAttribute('src'), LOOP = './img/hero-loop.webp', t0 = Date.now();
+  let refused = false, loopAsked = false, last = -1, idle = 0;
+  const tryPlay = () => { try { const p = v.play(); if (p && p.catch) p.catch(() => { refused = true; }); } catch (e) { refused = true; } };
+  const useLoop = () => {
+    loopAsked = true;
+    const pic = new Image();
+    pic.onload = () => { if (!space.classList.contains('live')) { img.src = LOOP; space.classList.add('anim'); } };
+    pic.src = LOOP;
+  };
+  setInterval(() => {
+    const t = v.currentTime;
+    if (!v.paused && t !== last) {
+      idle = 0;
+      if (!space.classList.contains('live')) {
+        space.classList.add('live');
+        if (space.classList.contains('anim')) setTimeout(() => { if (space.classList.contains('live')) { img.src = STILL; space.classList.remove('anim'); } }, 1500);
+      }
+    } else if (++idle >= 3) {
+      space.classList.remove('live');
+      if (!loopAsked && (refused || Date.now() - t0 > 3000)) useLoop();
+      else if (loopAsked && !space.classList.contains('anim') && img.src.indexOf('hero-loop') < 0) useLoop();
+    }
+    last = t;
+  }, 400);
   tryPlay();
-  setTimeout(still, 2500);            // nothing playing after a moment: show the drifting picture
-  const again = () => { if (!ok) tryPlay(); };
-  for (const ev of ['pointerdown', 'touchstart', 'keydown']) addEventListener(ev, again, { once: true, passive: true });
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && ok && v.paused) tryPlay(); });
+  for (const ev of ['pointerdown', 'touchstart', 'keydown']) addEventListener(ev, () => { if (v.paused) tryPlay(); }, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && v.paused) tryPlay(); });
 })();
 </script>
 <div class="wrap">
