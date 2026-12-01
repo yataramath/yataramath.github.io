@@ -32,10 +32,19 @@
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.7}
 .space{position:fixed;inset:0;z-index:-1;overflow:hidden;background:var(--bg)}
-.space video,.space img{position:absolute;inset:-2%;width:104%;height:104%;object-fit:cover;opacity:.3;filter:saturate(.9) hue-rotate(8deg)}
+.space video,.space img{position:absolute;inset:-2%;width:104%;height:104%;object-fit:cover;opacity:.3;filter:saturate(.9) hue-rotate(8deg);transition:opacity 1.2s}
 .space img{opacity:.24}
 .space::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 80% 70% at 60% 25%,rgb(12 15 22 / .15),rgb(12 15 22 / .78) 70%,rgb(12 15 22 / .92))}
-@media (prefers-reduced-motion: reduce){.space video{display:none}}
+/* Safari draws a play button on a video it was not allowed to start: never show it, and never let the video take clicks */
+.space video{pointer-events:none}
+.space video::-webkit-media-controls,.space video::-webkit-media-controls-panel,.space video::-webkit-media-controls-overlay-play-button,.space video::-webkit-media-controls-start-playback-button{display:none!important;-webkit-appearance:none;opacity:0!important}
+/* while the video runs, the still picture under it steps aside */
+.space.live img{opacity:0;transition:opacity 1.2s}
+/* if the browser will not play it (Low Power Mode, auto-play turned off), the still picture drifts slowly instead */
+.space.still video{opacity:0}
+.space.still img{opacity:.3;animation:spaceDrift 38s ease-in-out infinite alternate;will-change:transform}
+@keyframes spaceDrift{from{transform:scale(1.03) rotate(-1.2deg) translate(-.6%,-.4%)}to{transform:scale(1.13) rotate(2.2deg) translate(.8%,.6%)}}
+@media (prefers-reduced-motion: reduce){.space video{display:none}.space.still img{animation:none}}
 a{color:inherit}
 .wrap{max-width:1120px;margin:0 auto;padding-inline:16px}
 header.top{padding-block:44px 28px;display:grid;gap:10px}
@@ -113,11 +122,28 @@ footer p{margin:0}
 <body>
 <div class="space" aria-hidden="true">
   <img src="./img/hero.jpg" alt="">
-  <video autoplay muted loop playsinline preload="auto" poster="./img/hero.jpg">
-    <source src="./img/hero.webm" type="video/webm">
+  <video autoplay muted loop playsinline preload="auto" disablepictureinpicture disableremoteplayback tabindex="-1" poster="./img/hero.jpg">
     <source src="./img/hero.mp4" type="video/mp4">
+    <source src="./img/hero.webm" type="video/webm">
   </video>
 </div>
+<script>
+/* start the background video; if the browser refuses, let the still picture drift, and try again on the first touch */
+(function () {
+  const space = document.querySelector('.space'), v = space.querySelector('video');
+  if (!v || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  v.muted = true; v.defaultMuted = true; v.setAttribute('muted', '');
+  let ok = false;
+  v.addEventListener('playing', () => { ok = true; space.classList.remove('still'); space.classList.add('live'); });
+  const still = () => { if (!ok) space.classList.add('still'); };
+  const tryPlay = () => { const p = v.play(); if (p && p.catch) p.catch(still); };
+  tryPlay();
+  setTimeout(still, 2500);            // nothing playing after a moment: show the drifting picture
+  const again = () => { if (!ok) tryPlay(); };
+  for (const ev of ['pointerdown', 'touchstart', 'keydown']) addEventListener(ev, again, { once: true, passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ok && v.paused) tryPlay(); });
+})();
+</script>
 <div class="wrap">
   <header class="top">
     <div class="top-row">
