@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="5×5×5の立体チェス「ラウムシャッハ」（1907年）。ユニコーンつき。CPU3段階・2人対戦・オンライン対戦。CPUの最強に勝つと名前が残ります。">
+<meta name="description" content="4×6の盤を4層重ねた4×4×6の立体チェス。CPU3段階・2人対戦・オンライン対戦。CPUの最強に勝つと名前が残ります。">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>立体チェス</title>
 <script>document.documentElement.dataset.theme = 'dark';   // these games are always shown in their dark colors</script>
@@ -433,39 +433,46 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-function createRaumschach(weights) {
+function createChess446(weights) {
   'use strict';
-  // 立体チェス = Raumschach (Ferdinand Maack 1907), 5 x 5 x 5, no wrapping. k = z*25 + y*5 + x.
-  // x = file a..e, y = 5 - rank (y = 0 is rank 5), z = 0 is level E (top), z = 4 is level A (bottom).
-  // White (turn 1, positive codes) goes forward = -y and up = -z; Black forward = +y and down = +z.
-  // Pieces: P 1, N 2, B 3, R 4, Q 5, K 6, U 7 (unicorn).
+  // 立体チェス 4 x 4 x 6 (きーち's rules), no wrapping. k = z*24 + y*4 + x.
+  // x = file a..d, y = 6 - rank (y = 0 is rank 6, Black's back rank), z = 0 is level D (top), z = 3 is level A (bottom).
+  // White (turn 1, positive codes) goes forward = -y; Black forward = +y. The levels are the same for both.
+  // Each side starts in the middle two levels (B, C) of its first two ranks; Black's setup is White's turned
+  // through the centre point (x, y, z) -> (3 - x, 5 - y, 3 - z).
+  // Pieces: P 1, N 2, B 3, R 4, Q 5, K 6.
+  //   R: 6 straight directions. B: the 8 solid diagonals (all three coordinates change).
+  //   Q: any distance in all 26 directions (the king's directions). K: one step in any of the 26 directions.
+  //   (With Q = R + B only, king and queen could never mate a bare king on this board — checked by brute force.) N: jumps 2 + 1 in any flat slice (24 jumps).
+  //   P: one step forward (two from its starting rank), captures one step forward-left/right/up/down;
+  //      promotes on the last rank (any level) to Q, R, B or N. No en passant, no castling.
   // `weights` (optional): evaluation weight overrides, used only by the tuning scripts.
-  const W = 5, H = 5, D = 5, NN = 125, T = 0;
+  const W = 4, H = 6, D = 4, NN = 96, T = 0, WH = 24;
   const now = (typeof performance !== 'undefined' && performance && typeof performance.now === 'function')
     ? function () { return performance.now(); }
     : function () { return Date.now(); };
-  const idx = function (x, y, z) { return z * 25 + y * 5 + x; };
-  const xyz = function (k) { return [k % 5, ((k / 5) | 0) % 5, (k / 25) | 0]; };
-  const inCube = function (x, y, z) { return x >= 0 && x < 5 && y >= 0 && y < 5 && z >= 0 && z < 5; };
+  const idx = function (x, y, z) { return z * WH + y * W + x; };
+  const xyz = function (k) { return [k % W, ((k / W) | 0) % H, (k / WH) | 0]; };
+  const inCube = function (x, y, z) { return x >= 0 && x < W && y >= 0 && y < H && z >= 0 && z < D; };
 
   // ---------------------------------------------------------------- geometry
-  // 26 directions: 0..5 orthogonal (rook), 6..17 two-dimensional diagonals (bishop), 18..25 three-dimensional (unicorn)
+  // 26 directions: 0..5 orthogonal (rook), 6..13 solid diagonals (bishop), 14..25 flat diagonals (queen only)
   const DX = [], DY = [], DZ = [];
-  for (let c = 1; c <= 3; c++) {
+  for (const c of [1, 3, 2]) {
     for (let dz = -1; dz <= 1; dz++) for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       if ((dx !== 0 ? 1 : 0) + (dy !== 0 ? 1 : 0) + (dz !== 0 ? 1 : 0) === c) { DX.push(dx); DY.push(dy); DZ.push(dz); }
     }
   }
   const ND = 26;
-  const PD0 = [0, 0, 0, 6, 0, 0, 0, 18], PD1 = [0, 0, 0, 18, 6, 26, 0, 26];   // slide directions per piece type
-  const DCLS = new Int8Array(ND);                                                // slider type of a direction
-  for (let d = 0; d < ND; d++) DCLS[d] = d < 6 ? 4 : d < 18 ? 3 : 7;
+  const PD0 = [0, 0, 0, 6, 0, 0, 0], PD1 = [0, 0, 0, 14, 6, 26, 0];             // slide directions per piece type
+  const DCLS = new Int8Array(ND);                                                // slider type of a direction (0: queen only)
+  for (let d = 0; d < ND; d++) DCLS[d] = d < 6 ? 4 : d < 14 ? 3 : 0;
   const ROFF = new Int32Array(ND * NN), REND = new Int32Array(ND * NN);
   const rayList = [];
   for (let d = 0; d < ND; d++) {
     for (let k = 0; k < NN; k++) {
       ROFF[d * NN + k] = rayList.length;
-      let x = k % 5 + DX[d], y = (((k / 5) | 0) % 5) + DY[d], z = ((k / 25) | 0) + DZ[d];
+      let x = k % W + DX[d], y = (((k / W) | 0) % H) + DY[d], z = ((k / WH) | 0) + DZ[d];
       while (inCube(x, y, z)) { rayList.push(idx(x, y, z)); x += DX[d]; y += DY[d]; z += DZ[d]; }
       REND[d * NN + k] = rayList.length;
     }
@@ -480,7 +487,7 @@ function createRaumschach(weights) {
     for (const a of [-2, 2]) for (const b of [-1, 1]) { const v = [0, 0, 0]; v[i] = a; v[j] = b; KNV.push(v); }
   }
   for (let k = 0; k < NN; k++) {
-    const x = k % 5, y = ((k / 5) | 0) % 5, z = (k / 25) | 0;
+    const x = k % W, y = ((k / W) | 0) % H, z = (k / WH) | 0;
     KOFF[k] = kl.length; NOFF[k] = nl.length;
     for (let d = 0; d < ND; d++) if (inCube(x + DX[d], y + DY[d], z + DZ[d])) kl.push(idx(x + DX[d], y + DY[d], z + DZ[d]));
     for (const v of KNV) if (inCube(x + v[0], y + v[1], z + v[2])) nl.push(idx(x + v[0], y + v[1], z + v[2]));
@@ -488,40 +495,41 @@ function createRaumschach(weights) {
   KOFF[NN] = kl.length; NOFF[NN] = nl.length;
   const KL = Uint8Array.from(kl), NL = Uint8Array.from(nl);
   // pawns, colour index c = 0 white, 1 black (table offset c*NN)
-  const PU1 = new Int16Array(2 * NN), PU2 = new Int16Array(2 * NN);   // straight forward / straight up(down), -1 = off
+  const PU1 = new Int16Array(2 * NN), PU2 = new Int16Array(2 * NN);   // one step forward / two steps (from the start rank), -1 = none
   const PCO = new Int32Array(2 * NN + 1), PFO = new Int32Array(2 * NN + 1);
   const pcl = [], pfl = [];
   const PROM = new Uint8Array(2 * NN), PDIST = new Uint8Array(2 * NN);
   for (let c = 0; c < 2; c++) {
     const f = c === 0 ? -1 : 1;
-    const caps = [[1, f, 0], [-1, f, 0], [1, 0, f], [-1, 0, f], [0, f, f]];
+    const caps = [[1, f, 0], [-1, f, 0], [0, f, 1], [0, f, -1]];   // forward-right, -left, -down, -up
+    const home = c === 0 ? 4 : 1;
     for (let k = 0; k < NN; k++) {
-      const x = k % 5, y = ((k / 5) | 0) % 5, z = (k / 25) | 0, o = c * NN + k;
+      const x = k % W, y = ((k / W) | 0) % H, z = (k / WH) | 0, o = c * NN + k;
       PU1[o] = inCube(x, y + f, z) ? idx(x, y + f, z) : -1;
-      PU2[o] = inCube(x, y, z + f) ? idx(x, y, z + f) : -1;
+      PU2[o] = y === home ? idx(x, y + 2 * f, z) : -1;
       PCO[o] = pcl.length; PFO[o] = pfl.length;
       for (const v of caps) {
         if (inCube(x + v[0], y + v[1], z + v[2])) pcl.push(idx(x + v[0], y + v[1], z + v[2]));
         if (inCube(x - v[0], y - v[1], z - v[2])) pfl.push(idx(x - v[0], y - v[1], z - v[2]));
       }
-      PROM[o] = c === 0 ? (y === 0 && z === 0 ? 1 : 0) : (y === 4 && z === 4 ? 1 : 0);
-      PDIST[o] = c === 0 ? y + z : 8 - y - z;
+      PROM[o] = c === 0 ? (y === 0 ? 1 : 0) : (y === H - 1 ? 1 : 0);
+      PDIST[o] = c === 0 ? y : H - 1 - y;
     }
   }
   PCO[2 * NN] = pcl.length; PFO[2 * NN] = pfl.length;
   const PCL = Uint8Array.from(pcl), PFL = Uint8Array.from(pfl);
   const NEAR = new Uint8Array(NN * NN), KDIST = new Uint8Array(NN * NN), CD = new Uint8Array(NN);
   for (let a = 0; a < NN; a++) {
-    const ax = a % 5, ay = ((a / 5) | 0) % 5, az = (a / 25) | 0;
-    CD[a] = Math.abs(ax - 2) + Math.abs(ay - 2) + Math.abs(az - 2);
+    const ax = a % W, ay = ((a / W) | 0) % H, az = (a / WH) | 0;
+    CD[a] = (Math.abs(2 * ax - 3) + Math.abs(2 * ay - 5) + Math.abs(2 * az - 3) - 3) >> 1;   // 0 (the centre) .. 4
     for (let b = 0; b < NN; b++) {
-      const bx = b % 5, by = ((b / 5) | 0) % 5, bz = (b / 25) | 0;
+      const bx = b % W, by = ((b / W) | 0) % H, bz = (b / WH) | 0;
       const dd = Math.max(Math.abs(ax - bx), Math.abs(ay - by), Math.abs(az - bz));
       KDIST[a * NN + b] = dd;
       NEAR[a * NN + b] = dd <= 1 ? 1 : 0;
     }
   }
-  const PP = [0, 5, 4, 3, 2, 7];                    // promo field 1..5 -> piece Q, R, B, N, U
+  const PP = [0, 5, 4, 3, 2];                       // promo field 1..4 -> piece Q, R, B, N
 
   // ---------------------------------------------------------------- hashing
   let zs = 0x3C6EF372;                              // fixed seed: keys stay stable between sessions
@@ -604,14 +612,14 @@ function createRaumschach(weights) {
     for (let i = KOFF[k], e = KOFF[k + 1]; i < e; i++) if (bd[KL[i]] === kg) return true;
     const q = 5 * by, nq = cnt[q + 7];
     for (let c = 0; c < 3; c++) {
-      const sl = (c === 0 ? 4 : c === 1 ? 3 : 7) * by;
-      if (nq + cnt[sl + 7] === 0) continue;
-      const d1 = c === 0 ? 6 : c === 1 ? 18 : 26;
-      for (let d = c === 0 ? 0 : c === 1 ? 6 : 18; d < d1; d++) {
+      const sl = (c === 0 ? 4 : c === 1 ? 3 : 0) * by;
+      if (nq + (sl !== 0 ? cnt[sl + 7] : 0) === 0) continue;
+      const d1 = c === 0 ? 6 : c === 1 ? 14 : 26;
+      for (let d = c === 0 ? 0 : c === 1 ? 6 : 14; d < d1; d++) {
         const ix = d * NN + k, e = REND[ix];
         for (let i = ROFF[ix]; i < e; i++) {
           const p = bd[RAYS[i]];
-          if (p !== 0) { if (p === sl || p === q) return true; break; }
+          if (p !== 0) { if ((p === sl && sl !== 0) || p === q) return true; break; }
         }
       }
     }
@@ -625,20 +633,23 @@ function createRaumschach(weights) {
     for (let i = 0; i < 15; i++) if (i !== 1 && i !== 13 && i !== 7 && cnt[i] !== 0) return false;
     return true;
   }
-  // Search only: a bare king against one N, B, U or R can never be mated (all placements checked by brute force).
+  // Search only: a bare king against one N, B or R can never be mated (all placements checked by brute force).
   function deadDraw() {
-    const wn = cnt[8] + cnt[9] + cnt[10] + cnt[11] + cnt[12] + cnt[14];
-    const bn = cnt[6] + cnt[5] + cnt[4] + cnt[3] + cnt[2] + cnt[0];
+    const wn = cnt[8] + cnt[9] + cnt[10] + cnt[11] + cnt[12];
+    const bn = cnt[6] + cnt[5] + cnt[4] + cnt[3] + cnt[2];
     if (wn !== 0 && bn !== 0) return false;
     const n = wn + bn;
     if (n === 0) return true;
     if (n > 1) return false;
     return cnt[8] + cnt[6] + cnt[12] + cnt[2] === 0;   // the one piece is not a pawn or a queen
   }
-  // Can this side's own material mate a bare king? (used to scale the evaluation)
+  // Can this side's own material mate a bare king? (used to scale the evaluation; brute force on this board:
+  // K+Q, K+R+R, K+R+N and K+N+N have mating positions; K+B+B, K+B+N, K+R+B and any single N, B, R have none)
   function canMate(side) {
     if (cnt[7 + side] + cnt[7 + 5 * side] !== 0) return true;                       // a pawn or a queen
-    return cnt[7 + 2 * side] + cnt[7 + 3 * side] + cnt[7 + 4 * side] + cnt[7 + 7 * side] >= 2;
+    const n = cnt[7 + 2 * side], b = cnt[7 + 3 * side], r = cnt[7 + 4 * side];
+    if (n + b + r >= 3) return true;
+    return r >= 2 || (r >= 1 && n >= 1) || n >= 2;
   }
 
   // ---------------------------------------------------------------- move generation
@@ -653,14 +664,17 @@ function createRaumschach(weights) {
       if (p <= 0) continue;
       if (p === 1) {
         const o = co + k;
-        for (let j = 0; j < 2; j++) {
-          const t = j === 0 ? PU1[o] : PU2[o];
-          if (t < 0 || bd[t] !== 0) continue;
+        const t = PU1[o];
+        if (t >= 0 && bd[t] === 0) {
           if (PROM[co + t]) {
             const m = k | (t << 7);
             ML[n++] = m | (1 << 14);
-            if (all) { ML[n++] = m | (2 << 14); ML[n++] = m | (3 << 14); ML[n++] = m | (4 << 14); ML[n++] = m | (5 << 14); }
-          } else if (all) ML[n++] = k | (t << 7);
+            if (all) { ML[n++] = m | (2 << 14); ML[n++] = m | (3 << 14); ML[n++] = m | (4 << 14); }
+          } else if (all) {
+            ML[n++] = k | (t << 7);
+            const t2 = PU2[o];
+            if (t2 >= 0 && bd[t2] === 0) ML[n++] = k | (t2 << 7);
+          }
         }
         for (let i = PCO[o], e = PCO[o + 1]; i < e; i++) {
           const t = PCL[i];
@@ -668,7 +682,7 @@ function createRaumschach(weights) {
           const m = k | (t << 7);
           if (PROM[co + t]) {
             ML[n++] = m | (1 << 14);
-            if (all) { ML[n++] = m | (2 << 14); ML[n++] = m | (3 << 14); ML[n++] = m | (4 << 14); ML[n++] = m | (5 << 14); }
+            if (all) { ML[n++] = m | (2 << 14); ML[n++] = m | (3 << 14); ML[n++] = m | (4 << 14); }
           } else ML[n++] = m;
         }
       } else if (p === 2) {
@@ -711,7 +725,7 @@ function createRaumschach(weights) {
   }
 
   // ---------------------------------------------------------------- static exchange evaluation
-  const SEEV = [0, 100, 300, 450, 500, 1100, 20000, 250];
+  const SEEV = [0, 100, 400, 260, 520, 1050, 20000];
   const SEE_SQ = new Int32Array(64), SEE_P = new Int8Array(64), SEE_G = new Int32Array(64);
 
   function lva(t, side) {                           // least valuable attacker of t, or -1
@@ -728,7 +742,7 @@ function createRaumschach(weights) {
       for (let i = ROFF[ix]; i < e; i++) {
         const sq = RAYS[i], p = bd[sq];
         if (p === 0) continue;
-        if (p === q || p === DCLS[d] * side) { const v = SEEV[p > 0 ? p : -p]; if (v < bv) { bv = v; best = sq; } }
+        if (p === q || (DCLS[d] !== 0 && p === DCLS[d] * side)) { const v = SEEV[p > 0 ? p : -p]; if (v < bv) { bv = v; best = sq; } }
         break;
       }
     }
@@ -762,27 +776,37 @@ function createRaumschach(weights) {
   }
 
   // ---------------------------------------------------------------- evaluation
-  // Weights in centipawns; [mg, eg] pairs are blended by game phase. Piece index = code: -, P, N, B, R, Q, K, U.
-  // pawnDist[d]: pawn value change at distance d = (steps forward) + (steps up) still needed to promote.
+  // Weights in centipawns; [mg, eg] pairs are blended by game phase. Piece index = code: -, P, N, B, R, Q, K.
+  // pawnDist[d]: pawn value change at distance d = steps still needed to promote (a pawn starts at 4).
   // mob: per extra move above MOB_MID (moves to squares not held by own pieces nor hit by enemy pawns).
-  // Tuned once by Texel fitting on 500 self-play games (each weight kept within 40 % of the hand-set value);
-  // tuned vs hand-set: +110 =13 -27 in 150 games at 12000 nodes/move.
+  // On this board the knight reaches about 10 squares, the bishop (solid diagonals only) about 5, the rook 11.
+  // Tuned by Texel fitting on 300 self-play games; tuned vs hand-set: +84 =16 -20 in 120 games at 12000 nodes/move.
   const WEIGHTS = {
-    mat: [[0, 0], [110, 150], [420, 420], [460, 450], [320, 390], [1610, 1700], [0, 0], [150, 150]],
-    pawnDist: [[0, 0], [126, 265], [63, 152], [7, 84], [-5, 45], [-11, 0], [15, -15], [-19, 6], [-8, -12]],
-    pawnBlocked: [21, -1], pawnSupport: [-9, -7],
-    mob: [[0, 0], [0, 0], [7, 10], [7, -11], [16, -3], [2, 15], [0, 0], [10, -5]],
-    threatPawn: [45, 45], threatLower: [31, 37], hanging: [40, 43],
-    ksUnit: [-2, -6, -11, 3, 3], ksPawn: [3], ksScale: [3], ksDefend: [-9], kingCentre: [-11, -11],
-    bishopPair: [35, 15], tempo: [10], noMate: [0]
+    mat: [[0, 0], [140, 185], [440, 320], [170, 180], [290, 490], [1470, 1610], [0, 0]],
+    pawnDist: [[0, 0], [201, 260], [36, 79], [30, 63], [15, 15], [0, 0]],
+    pawnBlocked: [-3, 3],
+    pawnSupport: [21, 23],
+    mob: [[0, 0], [0, 0], [20, -1], [-8, -5], [0, -7], [6, 21], [0, 0]],
+    threatPawn: [60, 54],
+    threatLower: [16, 22],
+    hanging: [55, 58],
+    ksUnit: [-7, -12, -6, 6],
+    ksPawn: [3],
+    ksScale: [4],
+    ksDefend: [19],
+    kingCentre: [-21, -26],
+    bishopPair: [15, 5],
+    tempo: [10],
+    noMate: [0]
   };
+
   if (weights && typeof weights === 'object') {
     for (const key in weights) if (Object.prototype.hasOwnProperty.call(WEIGHTS, key)) WEIGHTS[key] = weights[key];
   }
-  const MOB_CAP = [0, 0, 24, 24, 12, 52, 0, 16];
-  const MOB_MID = [0, 0, 8, 10, 7, 22, 0, 5];
-  const PHASE = [0, 0, 1, 1, 2, 4, 0, 1];
-  const PHMAX = 28;
+  const MOB_CAP = [0, 0, 24, 16, 16, 52, 0];
+  const MOB_MID = [0, 0, 6, 3, 6, 14, 0];
+  const PHASE = [0, 0, 1, 1, 2, 4, 0];
+  const PHMAX = 24;
   const MAT_MG = new Int32Array(8), MAT_EG = new Int32Array(8), MOB_MG = new Int32Array(8), MOB_EG = new Int32Array(8);
   const PV_MG = new Int32Array(2 * NN), PV_EG = new Int32Array(2 * NN);   // pawn value incl. advancement, per square
   const KC_MG = new Int32Array(NN), KC_EG = new Int32Array(NN);           // king placement (centre distance)
@@ -791,10 +815,10 @@ function createRaumschach(weights) {
   let HG_MG = 0, HG_EG = 0, KS_DEF = 0, KS_PAWN = 0, BP_MG = 0, BP_EG = 0, TEMPO = 0, NOMATE = 16;
   function buildEval() {
     const w = WEIGHTS;
-    for (let t = 1; t <= 7; t++) {
+    for (let t = 1; t <= 6; t++) {
       MAT_MG[t] = w.mat[t][0]; MAT_EG[t] = w.mat[t][1]; MOB_MG[t] = w.mob[t][0]; MOB_EG[t] = w.mob[t][1];
     }
-    KS_UNIT[2] = w.ksUnit[0]; KS_UNIT[3] = w.ksUnit[1]; KS_UNIT[4] = w.ksUnit[2]; KS_UNIT[5] = w.ksUnit[3]; KS_UNIT[7] = w.ksUnit[4];
+    KS_UNIT[2] = w.ksUnit[0]; KS_UNIT[3] = w.ksUnit[1]; KS_UNIT[4] = w.ksUnit[2]; KS_UNIT[5] = w.ksUnit[3];
     KS_PAWN = w.ksPawn[0];
     for (let k = 0; k < 2 * NN; k++) {
       const dd = PDIST[k];
@@ -841,15 +865,15 @@ function createRaumschach(weights) {
       if (p === 1) {
         for (let i = PCO[k], e = PCO[k + 1]; i < e; i++) PATT[PCL[i]] |= 1;
         mg += PV_MG[k]; eg += PV_EG[k];
-        const a = PU1[k], b = PU2[k];
-        if ((a < 0 || bd[a] !== 0) && (b < 0 || bd[b] !== 0)) { mg -= PB_MG; eg -= PB_EG; }
+        const a = PU1[k];
+        if (a < 0 || bd[a] !== 0) { mg -= PB_MG; eg -= PB_EG; }
         for (let i = PFO[k], e = PFO[k + 1]; i < e; i++) if (bd[PFL[i]] === 1) { mg += PS_MG; eg += PS_EG; break; }
       } else if (p === -1) {
         const o = NN + k;
         for (let i = PCO[o], e = PCO[o + 1]; i < e; i++) PATT[PCL[i]] |= 2;
         mg -= PV_MG[o]; eg -= PV_EG[o];
-        const a = PU1[o], b = PU2[o];
-        if ((a < 0 || bd[a] !== 0) && (b < 0 || bd[b] !== 0)) { mg += PB_MG; eg += PB_EG; }
+        const a = PU1[o];
+        if (a < 0 || bd[a] !== 0) { mg += PB_MG; eg += PB_EG; }
         for (let i = PFO[o], e = PFO[o + 1]; i < e; i++) if (bd[PFL[i]] === -1) { mg -= PS_MG; eg -= PS_EG; break; }
       }
     }
@@ -925,8 +949,8 @@ function createRaumschach(weights) {
     mg += KS_DEF * (wDef - bDef);
     mg += KC_MG[kW] - KC_MG[kB]; eg += KC_EG[kW] - KC_EG[kB];
     // bare king: drive it to a corner (it has up to 26 flight squares; mating needs the edge)
-    if (cnt[6] + cnt[5] + cnt[4] + cnt[3] + cnt[2] + cnt[0] === 0 && canMate(1)) { const v = mopUp(kB, kW, AW, 1); mg += v; eg += v; }
-    else if (cnt[8] + cnt[9] + cnt[10] + cnt[11] + cnt[12] + cnt[14] === 0 && canMate(-1)) { const v = mopUp(kW, kB, AB, 2); mg -= v; eg -= v; }
+    if (cnt[6] + cnt[5] + cnt[4] + cnt[3] + cnt[2] === 0 && canMate(1)) { const v = mopUp(kB, kW, AW, 1); mg += v; eg += v; }
+    else if (cnt[8] + cnt[9] + cnt[10] + cnt[11] + cnt[12] === 0 && canMate(-1)) { const v = mopUp(kW, kB, AB, 2); mg -= v; eg -= v; }
     if (cnt[10] >= 2) { mg += BP_MG; eg += BP_EG; }
     if (cnt[4] >= 2) { mg -= BP_MG; eg -= BP_EG; }
     if (phase > PHMAX) phase = PHMAX;
@@ -990,7 +1014,7 @@ function createRaumschach(weights) {
   }
   function drawScore(ply) { return (ply & 1) ? contempt : -contempt; }
   function hasPieces(side) {
-    return cnt[7 + 2 * side] + cnt[7 + 3 * side] + cnt[7 + 4 * side] + cnt[7 + 5 * side] + cnt[7 + 7 * side] !== 0;
+    return cnt[7 + 2 * side] + cnt[7 + 3 * side] + cnt[7 + 4 * side] + cnt[7 + 5 * side] !== 0;
   }
 
   // Pieces of the side to move pinned to its king.
@@ -998,18 +1022,18 @@ function createRaumschach(weights) {
   function computePins(ply) {
     const k = stm > 0 ? kW : kB, me = stm, o = ply * ND;
     const q = -5 * me, nq = cnt[q + 7];
-    const nr = nq + cnt[-4 * me + 7], nb = nq + cnt[-3 * me + 7], nu = nq + cnt[-7 * me + 7];
-    if (nr + nb + nu === 0) return 0;
+    const nr = nq + cnt[-4 * me + 7], nb = nq + cnt[-3 * me + 7];
+    if (nr + nb === 0) return 0;
     let n = 0;
     for (let d = 0; d < ND; d++) {
-      if ((d < 6 ? nr : d < 18 ? nb : nu) === 0) continue;
+      if ((d < 6 ? nr : d < 14 ? nb : nq) === 0) continue;
       const ix = d * NN + k, e = REND[ix], sl = -DCLS[d] * me;
       let first = -1;
       for (let i = ROFF[ix]; i < e; i++) {
         const sq = RAYS[i], p = bd[sq];
         if (p === 0) continue;
         if (first < 0) { if (p * me > 0) { first = sq; continue; } break; }
-        if (p === sl || p === q) PINS[o + n++] = first;
+        if ((p === sl && sl !== 0) || p === q) PINS[o + n++] = first;
         break;
       }
     }
@@ -1426,9 +1450,9 @@ function createRaumschach(weights) {
   }
 
   // ---------------------------------------------------------------- public API
-  function toExt(m) { return (m & 127) + 125 * ((m >> 7) & 127) + 15625 * (m >> 14); }
+  function toExt(m) { return (m & 127) + NN * ((m >> 7) & 127) + NN * NN * (m >> 14); }
   function toInt(m) {
-    const from = m % 125, to = ((m - from) / 125 | 0) % 125, pr = (m / 15625) | 0;
+    const from = m % NN, to = ((m - from) / NN | 0) % NN, pr = (m / (NN * NN)) | 0;
     return from | (to << 7) | (pr << 14);
   }
 
@@ -1460,14 +1484,14 @@ function createRaumschach(weights) {
     HL[hp] = hLo; HH[hp] = hHi & M21;
   }
 
-  const BACK_A = [4, 2, 6, 2, 4], BACK_B = [3, 7, 5, 3, 7];
+  // White's first rank (y = 5): level C (z = 1) R K B N, level B (z = 2) N B Q R; pawns on rank 2 of both levels.
+  const BACK_C = [4, 6, 3, 2], BACK_B = [2, 3, 5, 4];
   function initial() {
     const board = new Int8Array(NN);
-    for (let x = 0; x < 5; x++) {
-      board[idx(x, 4, 4)] = BACK_A[x]; board[idx(x, 3, 4)] = 1;     // level A
-      board[idx(x, 4, 3)] = BACK_B[x]; board[idx(x, 3, 3)] = 1;     // level B
-      board[idx(x, 0, 1)] = -BACK_B[x]; board[idx(x, 1, 1)] = -1;   // level D
-      board[idx(x, 0, 0)] = -BACK_A[x]; board[idx(x, 1, 0)] = -1;   // level E
+    const put = function (x, y, z, p) { board[idx(x, y, z)] = p; board[idx(3 - x, 5 - y, 3 - z)] = -p; };
+    for (let x = 0; x < 4; x++) {
+      put(x, 5, 1, BACK_C[x]); put(x, 5, 2, BACK_B[x]);
+      put(x, 4, 1, 1); put(x, 4, 2, 1);
     }
     const pos = { board: board, turn: 1, ply: 0, half: 0, keys: null };
     loadPos(pos, false);
@@ -1481,7 +1505,7 @@ function createRaumschach(weights) {
     let nw = 0, nb = 0;
     for (let k = 0; k < NN; k++) {
       const v = o.board[k] | 0;
-      if (v < -7 || v > 7) throw new Error('bad piece code');
+      if (v < -6 || v > 6) throw new Error('bad piece code');
       board[k] = v;
       if (v === 6) nw++; else if (v === -6) nb++;
     }
@@ -1505,7 +1529,7 @@ function createRaumschach(weights) {
   }
 
   function findLegal(m) {
-    if (typeof m !== 'number' || !(m >= 0 && m < 6 * 15625) || Math.floor(m) !== m) return -1;
+    if (typeof m !== 'number' || !(m >= 0 && m < 5 * NN * NN) || Math.floor(m) !== m) return -1;
     const n = genLegal(0), im = toInt(m);
     for (let i = 0; i < n; i++) if (ML[i] === im) return im;
     return -1;
@@ -1621,15 +1645,15 @@ function createRaumschach(weights) {
   };
 }
 
-/* ================= the game: 立体チェス (Raumschach, Ferdinand Maack 1907) ================= */
+/* ================= the game: 立体チェス 4×4×6 (this site's own rules) ================= */
 const GAME = (() => {
-  const W = 5, H = 5, D = 5;
-  const NAMES = { 1: ['ポーン', 'Pawn'], 2: ['ナイト', 'Knight'], 3: ['ビショップ', 'Bishop'], 4: ['ルーク', 'Rook'], 5: ['クイーン', 'Queen'], 6: ['キング', 'King'], 7: ['ユニコーン', 'Unicorn'] };
+  const W = 4, H = 6, D = 4;
+  const NAMES = { 1: ['ポーン', 'Pawn'], 2: ['ナイト', 'Knight'], 3: ['ビショップ', 'Bishop'], 4: ['ルーク', 'Rook'], 5: ['クイーン', 'Queen'], 6: ['キング', 'King'] };
   const xOf = k => k % W, yOf = k => ((k / W) | 0) % H, zOf = k => (k / (W * H)) | 0;
-  const LEVEL = 'EDCBA';     // z = 0 is level E (the top), z = 4 is level A (the bottom, White's home)
-  // Raumschach notation: level, file, rank — e.g. Bc1
-  const sq = k => `${LEVEL[zOf(k)]}${'abcde'[xOf(k)]}${5 - yOf(k)}`;
-  const PROMO_CODE = { 1: 5, 2: 4, 3: 3, 4: 2, 5: 7 };
+  const LEVEL = 'DCBA';      // z = 0 is level D (the top), z = 3 is level A (the bottom); the pieces start on C and B
+  // level, file, rank — e.g. Cb1
+  const sq = k => `${LEVEL[zOf(k)]}${'abcd'[xOf(k)]}${6 - yOf(k)}`;
+  const PROMO_CODE = { 1: 5, 2: 4, 3: 3, 4: 2 };
   /* 2D pieces (our own simple silhouettes), drawn in a 40 × 40 box */
   const BASE = '<path d="M10.5 30h19a2 2 0 0 1 2 2v3h-23v-3a2 2 0 0 1 2-2z"/>';
   const KNIGHT_PTS = [[12, 30], [12, 26.5], [13.6, 22.4], [18.2, 18.6], [16.9, 16.2], [13.8, 17.5], [10.6, 17.2], [9.2, 15.8], [9.6, 14.1], [15, 7.8], [18.5, 5.3], [19.5, 2.9], [21.5, 5.1], [26.2, 6.3], [29.6, 9.7], [31.4, 15.2], [31.6, 22.4], [31, 30]];
@@ -1641,8 +1665,6 @@ const GAME = (() => {
     5: '<circle cx="8.6" cy="11.6" r="2.2"/><circle cx="14.2" cy="8.4" r="2.2"/><circle cx="20" cy="6.6" r="2.3"/><circle cx="25.8" cy="8.4" r="2.2"/><circle cx="31.4" cy="11.6" r="2.2"/><path d="M8.8 13.6 13 26.5h14l4.2-12.9-5.6 6.1-.2-9-4 8.4L20 9.4l-1.4 9.7-4-8.4-.2 9z"/><path d="M13 26.5h14l1.6 3.5H11.4z"/>' + BASE,
     6: '<path d="M18.6 2.6h2.8v2.6H24V8h-2.6v3h-2.8V8H16V5.2h2.6z"/><path d="M20 11.2c-6.3 0-11.2 2.9-11.2 7.3 0 3.6 2.6 6.4 4.5 8.6h13.4c1.9-2.2 4.5-5 4.5-8.6 0-4.4-4.9-7.3-11.2-7.3z"/><path d="M13.2 27.1h13.6l1.6 2.9H11.6z"/>' + BASE
   };
-  // the unicorn: the knight's head with a long horn
-  SHAPES[7] = SHAPES[2] + '<path d="M14.2 9.6 6.4 1.6 17.4 7.9z"/>';
   const piece2D = code => {
     const t = Math.abs(code), white = code > 0;
     return `<svg class="pc ${white ? 'w' : 'k'}" viewBox="0 0 40 40" aria-hidden="true"><g fill="${white ? '#f4ecdb' : '#26221f'}" stroke="${white ? '#2b2420' : '#e6dbc6'}" stroke-width="${white ? 1.5 : 1.3}" stroke-linejoin="round">${SHAPES[t].replace(/class="d s"/, `fill="none" stroke="${white ? '#2b2420' : '#e6dbc6'}" stroke-width="1.6" stroke-linecap="round"`).replace(/class="d"/, `fill="${white ? '#2b2420' : '#e6dbc6'}" stroke="none"`)}</g></svg>`;
@@ -1664,7 +1686,7 @@ const GAME = (() => {
   function geos(THREE, t) {
     if (geoCache[t]) return geoCache[t];
     const list = [];
-    const lathe = new THREE.LatheGeometry(lathePts(THREE, PROFILES[t === 7 ? 2 : t]), 40);
+    const lathe = new THREE.LatheGeometry(lathePts(THREE, PROFILES[t]), 40);
     lathe.rotateX(Math.PI / 2);           // lathe axis (y) → the surface normal (z)
     list.push(lathe);
     if (t === 4) for (let i = 0; i < 4; i++) {          // battlements
@@ -1673,7 +1695,7 @@ const GAME = (() => {
     }
     if (t === 5) for (let i = 0; i < 8; i++) { const s = new THREE.SphereGeometry(0.032, 12, 8); const a = i * Math.PI / 4; s.translate(Math.cos(a) * 0.175, Math.sin(a) * 0.175, 0.775); list.push(s); }
     if (t === 6) { const v = new THREE.BoxGeometry(0.045, 0.045, 0.17); v.translate(0, 0, 0.88); const h = new THREE.BoxGeometry(0.15, 0.045, 0.045); h.translate(0, 0, 0.9); list.push(v, h); }
-    if (t === 2 || t === 7) {
+    if (t === 2) {
       const sh = new THREE.Shape(KNIGHT_PTS.map(([x, y]) => new THREE.Vector2(x, y)));
       const g = new THREE.ExtrudeGeometry(sh, { depth: 4.6, bevelEnabled: true, bevelThickness: 1.1, bevelSize: 0.9, bevelSegments: 3, curveSegments: 6 });
       g.translate(-21, -30, -2.3);
@@ -1682,10 +1704,6 @@ const GAME = (() => {
       g.applyMatrix4(new THREE.Matrix4().set(0, 0, -1, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1));
       g.translate(0, 0, 0.19);
       list.push(g);
-    }
-    if (t === 7) {                                      // the unicorn's horn, from the forehead, forward and up
-      const horn = new THREE.ConeGeometry(0.034, 0.34, 14); horn.rotateX(Math.PI / 2); horn.rotateX(-0.75);
-      horn.translate(0, 0.27, 0.78); list.push(horn);
     }
     for (const g of list) g.userData.shared = true;
     return (geoCache[t] = list);
@@ -1701,7 +1719,7 @@ const GAME = (() => {
       g.fillStyle = dark ? 'rgba(122,88,58,.55)' : 'rgba(236,220,190,.4)'; g.fillRect(x * cs, y * cs, cs, cs);
       g.fillStyle = dark ? 'rgba(255,240,215,.7)' : 'rgba(80,50,25,.6)';
       g.font = '600 20px "IBM Plex Mono", monospace'; g.textBaseline = 'bottom';
-      g.fillText(sq(z * 25 + y * 5 + x), x * cs + 7, (y + 1) * cs - 5);
+      g.fillText(sq(z * W * H + y * W + x), x * cs + 7, (y + 1) * cs - 5);
     }
     g.strokeStyle = 'rgba(40,24,12,.7)'; g.lineWidth = 3;
     for (let i = 0; i <= W; i++) { g.beginPath(); g.moveTo(i * cs, 0); g.lineTo(i * cs, H * cs); g.stroke(); }
@@ -1711,11 +1729,13 @@ const GAME = (() => {
   const pname = t => L(NAMES[t][0], NAMES[t][1]);
 
   return {
-    id: 'rittai-chess', storeKey: 'rchess', title: ['立体チェス', '3D Chess'],
-    engineName: 'createRaumschach', engineSource: createRaumschach.toString(), create: () => createRaumschach(),
-    variants: [{ key: 'std', T: 0, name: () => L('立体チェス 5×5×5', '3D Chess 5×5×5'), tag: null }],
+    id: 'rittai-chess', storeKey: 'rchess446', title: ['立体チェス', '3D Chess'],
+    engineName: 'createChess446', engineSource: createChess446.toString(), create: () => createChess446(),
+    variants: [{ key: 'k446', T: 0, name: () => L('立体チェス 4×4×6', '3D Chess 4×4×6'), tag: null }],
+    // winners under the old rules (Raumschach 5×5×5) stay in the hall, marked
+    legacyHall: [{ key: 'std', tag: () => L('旧ルール', 'old rules') }],
     W, H, D, KING: 6,
-    view: { elev: 0.42, halfW: 4.6, halfH: 6.9, gap: 2.0, pieceScale: 0.9 },
+    view: { elev: 0.42, halfW: 3.9, halfH: 5.7, gap: 1.9, pieceScale: 0.9 },
     light: { sky: 0xf6efe4, ground: 0x2a2219 },
     accentHex: 0x4fb3ff, lastHex: 0xf2c14e, capLift: 0.02,
     sound: { rate: 0.82, gain: 1.25, lowpass: 2400 },
@@ -1726,7 +1746,7 @@ const GAME = (() => {
     flipFor: side => side === -1,
     forward: c => c === 1 ? -1 : 1,
     hops: code => Math.abs(code) === 2 ? 0.6 : 0,
-    decode: m => ({ from: m % 125, to: ((m / 125) | 0) % 125, promo: (m / 15625) | 0, drop: null }),
+    decode: m => ({ from: m % 96, to: ((m / 96) | 0) % 96, promo: (m / 9216) | 0, drop: null }),
     promoTitle: () => L('何に成りますか？', 'Promote to?'),
     promoOptions(pos, list) {
       const c = pos.board[list[0].from] > 0 ? 1 : -1;
@@ -1749,17 +1769,17 @@ const GAME = (() => {
       const grp = new THREE.Group(), mat = code > 0 ? mats.w : mats.k;
       const t = Math.abs(code), body = new THREE.Group();
       for (const g of geos(THREE, t)) body.add(new THREE.Mesh(g, mat));
-      if (t === 2 || t === 7) body.rotation.z = Math.PI / 2;    // knights and unicorns show their profile: heads turned to the owner's left
+      if (t === 2) body.rotation.z = Math.PI / 2;    // knights show their profile: heads turned to the owner's left
       grp.add(body);
       return grp;
     },
     handEmpty: () => '',
     // the pieces this side has taken (what is missing from the other side; promotions can make it uneven)
     handItems(pos, color) {
-      const have = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 7: 0 }, start = { 1: 10, 2: 2, 3: 2, 4: 2, 5: 1, 7: 2 };
+      const have = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }, start = { 1: 8, 2: 2, 3: 2, 4: 2, 5: 1 };
       for (const v of pos.board) if (v && Math.sign(v) === -color && Math.abs(v) !== 6) have[Math.abs(v)]++;
       const out = [];
-      for (const t of [5, 4, 3, 2, 7, 1]) { const n = Math.max(0, start[t] - have[t]); if (n) out.push({ html: piece2D(-color * t), n, label: `${pname(t)} ×${n}` }); }
+      for (const t of [5, 4, 3, 2, 1]) { const n = Math.max(0, start[t] - have[t]); if (n) out.push({ html: piece2D(-color * t), n, label: `${pname(t)} ×${n}` }); }
       return out;
     },
     materialTag: null,
@@ -1773,28 +1793,28 @@ const GAME = (() => {
     },
     reasonText: r => ({ mate: L('チェックメイト', 'checkmate'), stalemate: L('ステイルメイト', 'stalemate'), repetition: L('同じ局面が3回', 'threefold repetition'),
       fifty: L('50手ルール', '50-move rule'), material: L('駒が足りない', 'insufficient material'), limit: L('手数の上限', 'move limit'), resign: L('投了', 'resignation') })[r] || '',
-    brandDims: () => L(['5層 × 5 × 5 = 125マス', 'ラウムシャッハ（1907年）'], ['5 levels × 5 × 5 = 125 cells', 'Raumschach (1907)']),
+    brandDims: () => L(['4層 × 4 × 6 = 96マス', 'このサイトのルール'], ['4 levels × 4 × 6 = 96 cells', 'this site’s rules']),
     variantNote: () => '',
-    netNote: () => L('上からE層〜A層（白の陣地がいちばん下のA層）。駒を押してから行き先を押します。ほかの層へ行けるときは、その層の盤にも印が出ます。',
-      'Levels E (top) to A (bottom; White starts on A and B). Tap a piece, then its destination. Moves to other levels are marked on those levels’ boards.'),
+    netNote: () => L('上からD層〜A層。駒は真ん中のC層とB層から始まります。駒を押してから行き先を押します。ほかの層へ行けるときは、その層の盤にも印が出ます。',
+      'Levels D (top) to A (bottom). The pieces start on the middle levels C and B. Tap a piece, then its destination. Moves to other levels are marked on those levels’ boards.'),
     winSub: () => L('最強に勝ちました。名前を残せます。', 'You beat the Strongest! Leave your name below.'),
     hallSub: () => L('最強に勝つと、ここに名前が残ります。', 'Beat the Strongest and your name goes here.'),
     onlineIntro: c1 => L(`同じ部屋の名前を入れた2人で対戦できます。先に入った人が${c1}です。`, `Two people who enter the same room name play each other. Whoever joins first plays ${c1}.`),
     rules: () => LANG === 'en' ? [
-      '<b>Raumschach</b> (“space chess”), invented by Ferdinand Maack in 1907 — one of the oldest 3D chess games, once played in a club in Hamburg. Five 5×5 levels make a <b>5×5×5 cube</b>.',
-      'White starts on the bottom two levels (A and B), Black on the top two (E and D). Each side has a king, a queen, 2 rooks, 2 bishops, 2 knights, 2 <b>unicorns</b> and 10 pawns.',
-      'Think of each cell as a little cube. The <b>rook</b> moves through its faces (straight, 6 directions, including straight up and down). The <b>bishop</b> moves through its edges (diagonals inside any flat slice, 12 directions). The <b>unicorn</b> moves through its corners (the solid diagonals, 8 directions). The <b>queen</b> does all three (26 directions); the <b>king</b> one step in any of them.',
-      'The <b>knight</b> jumps one step straight and then one step diagonally outward, in any flat slice (24 moves).',
-      '<b>Pawns</b> move one cell forward or one level up (White; Black goes forward and down), and capture one step diagonally forward or upward. No double step, no en passant. A pawn promotes on the last rank of the last level (White: rank 5 of level E) — to a queen, rook, bishop, knight or unicorn. There is no castling.',
+      'Four 4×6 boards stacked into a <b>4×4×6</b> block (96 cells). From the top: levels D, C, B, A. Each side starts on its own two ranks of the <b>middle two levels</b> (C and B), with the top and bottom levels empty.',
+      'White’s rank 1: level C — rook, king, bishop, knight; level B — knight, bishop, queen, rook (files a to d). Rank 2: four pawns on each of C and B. Black has the same set-up seen from its side, turned upside down (the whole board is symmetric about its centre).',
+      'Think of each cell as a little cube. The <b>rook</b> goes straight through the faces, any distance (6 directions, including straight up and down). The <b>bishop</b> goes through the corners — the solid diagonals, any distance (8 directions; every step also changes the level, like the bishop of our 3D shogi). The <b>queen</b> goes any distance in all 26 directions; the <b>king</b> one step in any of them.',
+      'The <b>knight</b> jumps like a shogi knight in every direction: two cells in a straight line and one to the side, in any flat slice (24 jumps, over other pieces).',
+      '<b>Pawns</b> move one cell forward on their level — two on their first move — and capture one cell <b>diagonally forward</b>: forward-left, forward-right, forward-up or forward-down. A pawn on the last rank (any level) becomes a queen, rook, bishop or knight. No en passant, no castling.',
       'Checkmate wins. Stalemate, threefold repetition, the 50-move rule and bare kings are draws. White moves first.',
       'Beat the <b>Strongest</b> CPU to put your name in the hall of fame. No undo against the Strongest.',
       'The piece sound is based on the stone sounds from <a href="https://github.com/SabakiHQ/Sabaki" target="_blank" rel="noopener">Sabaki</a> (MIT License, © Yichuan Shen).'
     ] : [
-      '<b>ラウムシャッハ</b>（「空間チェス」）。1907年にフェルディナント・マークが考えた、いちばん古い立体チェスのひとつで、ハンブルクには愛好会もありました。5×5の盤5層で<b>5×5×5の立体</b>です。',
-      '白はいちばん下の2層（A・B）、黒はいちばん上の2層（E・D）から始めます。駒はキング・クイーン・ルーク2・ビショップ2・ナイト2・<b>ユニコーン2</b>・ポーン10。',
-      'マスを小さな立方体と考えると、<b>ルーク</b>は面を通って（まっすぐ6方向。真上・真下の層へも）、<b>ビショップ</b>は辺を通って（どの平面でも斜め、12方向）、<b>ユニコーン</b>は角を通って（立体の斜め、8方向）進みます。<b>クイーン</b>はその全部（26方向）、<b>キング</b>は26方向に1マス。',
-      '<b>ナイト</b>は、どこかの平面の中で「まっすぐ1つ＋斜め外へ1つ」跳びます（24通り）。',
-      '<b>ポーン</b>は1つ前か1つ上（白。黒は前と下）に進み、前か上へ斜め1つで取ります。2マス進む手・アンパッサン・キャスリングはありません。最後の層の最後の列（白はE層の5段目）に着いたら、クイーン・ルーク・ビショップ・ナイト・ユニコーンのどれかに成ります。',
+      '4×6の盤を4枚重ねた<b>4×4×6の立体</b>（96マス）。上からD・C・B・A層です。駒は<b>真ん中の2層（C層とB層）</b>の、自分の側の2列に並びます。いちばん上といちばん下の層は、はじめは空です。',
+      '白の1列目は、C層が<b>ルーク・キング・ビショップ・ナイト</b>、B層が<b>ナイト・ビショップ・クイーン・ルーク</b>（左のa筋から）。2列目は、C層とB層にポーンが4つずつ。黒も自分の側から見て同じ並びで、上下が逆になります（盤のまん中について点対称）。',
+      'マスを小さな立方体と考えると、<b>ルーク</b>は面を通って<b>まっすぐ6方向</b>（前後左右と真上・真下）、<b>ビショップ</b>は角を通って<b>立体の斜め8方向</b>に、どこまでも進みます。ビショップは1マス進むたびに層も1つ変わります（立体将棋の角と同じ）。<b>クイーン</b>はまわり<b>26方向</b>どこへでもどこまでも、<b>キング</b>は26方向に1マス。',
+      '<b>ナイト</b>は、桂馬がどの向きにも跳べるようにした駒です。どこかの平面の中で「まっすぐ2つ＋横に1つ」跳びます（24通り。間の駒は飛び越せます）。',
+      '<b>ポーン</b>は同じ層で1マス前へ（そのポーンの最初の1回だけ2マスも可）。取るときは<b>斜め前</b>で、前のマスの<b>左右と上下</b>の4マスです。いちばん奥の列に着いたら（どの層でも）、クイーン・ルーク・ビショップ・ナイトのどれかに成ります。アンパッサンとキャスリングはありません。',
       'チェックメイトで勝ち。ステイルメイト・同じ局面3回・50手ルール・キング同士だけは引き分け。白が先手です。',
       '<b>最強</b>に勝つと名前を残せます。最強戦は待ったなしです。',
       '駒の音は <a href="https://github.com/SabakiHQ/Sabaki" target="_blank" rel="noopener">Sabaki</a> の碁石の音（MIT License, © Yichuan Shen）をもとにしています。'
@@ -2376,10 +2396,18 @@ const netEl = $('net'), cells = new Array(NN), cellPc = new Array(NN).fill(null)
 const netSlots = [];   // { el, layer, c, r, k }
 const layerEls = [];
 (function buildNet() {
+  if (D !== 5) {   // the heading counts the layers
+    const h = $('netTitle'), nums = ['', '1', '2', '3', '4', '5', '6'], en = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
+    h.dataset.ja = `${nums[D] || D}枚の盤`; h.dataset.en = `The ${en[D] || D} layers`; h.textContent = L(h.dataset.ja, h.dataset.en);
+    netEl.setAttribute('data-ja-aria-label', `${D}枚の盤。矢印キーで移動、PageUp/PageDownで段を移動、Enterで選ぶ`);
+    netEl.dataset.enAttr = `aria-label:The ${en[D] || D} layers. Arrow keys move, PageUp/PageDown change layer, Enter selects`;
+    netEl.setAttribute('aria-label', L(netEl.getAttribute('data-ja-aria-label'), `The ${en[D] || D} layers. Arrow keys move, PageUp/PageDown change layer, Enter selects`));
+  }
   for (let z = 0; z < D; z++) {
     const box = document.createElement('div'); box.className = 'layer';
     const name = document.createElement('div'); name.className = 'layer-name';
     const grid = document.createElement('div'); grid.className = 'net'; grid.setAttribute('role', 'grid');
+    if (W !== 5 || H !== 5) Object.assign(grid.style, { gridTemplateColumns: `repeat(${W},1fr)`, gridTemplateRows: `repeat(${H},1fr)`, aspectRatio: `${W} / ${H}` });
     box.append(name, grid); netEl.append(box); layerEls.push({ box, name, grid });
     for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
       const el = document.createElement('button'); el.type = 'button'; el.className = 'cell'; el.tabIndex = -1; el.setAttribute('role', 'gridcell');
@@ -2989,6 +3017,8 @@ function renderHall() {
     const v = VKEY[T], l = remote ? (remote.champions && remote.champions[v]) || [] : Rec.champs[v];
     for (const c of l) all.push({ ...c, T });
   }
+  // winners under a game's earlier rules stay in the list, marked
+  for (const old of GAME.legacyHall || []) for (const c of (remote && remote.champions && remote.champions[old.key]) || []) all.push({ ...c, T: -1, old });
   all.sort((a, b) => (b.t || 0) - (a.t || 0));
   $('hallSub').textContent = GAME.hallSub();
   const stats = [];
@@ -3006,7 +3036,7 @@ function renderHall() {
     const side = L(`${cname(c.side === SECOND ? SECOND : FIRST)}で勝利`, `won as ${cname(c.side === SECOND ? SECOND : FIRST)}`);
     const rate = c.games ? L(`その人の対最強：${recText(c.games, c.wins)}`, `Their record vs. the Strongest: ${recText(c.games, c.wins)}`) : '';
     const me = remote ? (Rec.tag && c.tag === Rec.tag) : c.device === Rec.device;
-    const tag = VARS[c.T].tag ? `<span class="vt">${VARS[c.T].tag()}</span>` : '';
+    const tag = c.old ? `<span class="vt">${esc(c.old.tag())}</span>` : VARS[c.T].tag ? `<span class="vt">${VARS[c.T].tag()}</span>` : '';
     return `<li class="champ${me ? ' me' : ''}"><span class="rank">#${all.length - i}</span>
       <span class="nm">${esc(c.name)}${tag}</span>
       <span class="meta">${L(`${fmtDate(c.t)} ・ ${side} ・ ${c.b}手`, `${fmtDate(c.t)} · ${side} · ${plural(c.b, 'move', 'moves')}`)}</span>
