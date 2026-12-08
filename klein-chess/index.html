@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="クラインの壺の表と裏で戦うチェス。白は表、黒は真裏から。CPU3段階・2人対戦・オンライン対戦。CPUの最強に勝つと名前が残ります。">
+<meta name="description" content="クラインの壺の上のチェス。表も裏もない盤で、継ぎ目を越えると左右が入れ替わります。CPU3段階・2人対戦・オンライン対戦。CPUの最強に勝つと名前が残ります。">
 <style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
 <title>クラインチェス</title>
 <script>document.documentElement.dataset.theme = 'dark';   // these games are always shown in their dark colors</script>
@@ -298,14 +298,14 @@ html[lang="en"] .toast{white-space:normal;width:max-content;text-align:center;li
         <button type="button" id="rollL" aria-label="左へ回す" data-en-attr="aria-label:Turn left"><svg viewBox="0 0 16 16"><path d="M10.5 3.5 6 8l4.5 4.5"/></svg></button>
         <button type="button" id="rollR" aria-label="右へ回す" data-en-attr="aria-label:Turn right"><svg viewBox="0 0 16 16"><path d="M5.5 3.5 10 8l-4.5 4.5"/></svg></button>
       </div>
-      <div class="vp" title="見下ろす角度を変えます。" data-en-attr="title:Changes how steeply you look down.">
-        <span data-en="Tilt">傾ける</span>
-        <button type="button" id="spinU" aria-label="上から見る" data-en-attr="aria-label:Look from higher"><svg viewBox="0 0 16 16"><path d="M3.5 10.5 8 6l4.5 4.5"/></svg></button>
-        <button type="button" id="spinD" aria-label="横から見る" data-en-attr="aria-label:Look from lower"><svg viewBox="0 0 16 16"><path d="M3.5 5.5 8 10l4.5-4.5"/></svg></button>
+      <div class="vp" title="盤を壺の長さの向きにずらします。細い首にあるマスを太いところへ出せます。" data-en-attr="title:Slides the board along the bottle, to bring squares out of the narrow neck.">
+        <span data-en="Slide">送る</span>
+        <button type="button" id="spinU" aria-label="盤を前へ送る" data-en-attr="aria-label:Slide the board forward"><svg viewBox="0 0 16 16"><path d="M3.5 10.5 8 6l4.5 4.5"/></svg></button>
+        <button type="button" id="spinD" aria-label="盤を後ろへ送る" data-en-attr="aria-label:Slide the board back"><svg viewBox="0 0 16 16"><path d="M3.5 5.5 8 10l4.5-4.5"/></svg></button>
       </div>
       <button type="button" class="vp-reset" id="resetView" data-en="Reset view">視点を戻す</button>
     </div>
-    <p class="gesture" data-en-html="Drag to turn · wheel / pinch to zoom<br>Keys: A D turn · W S tilt">ドラッグで向きを変える ・ ホイール / ピンチで拡大<br>キー：A D で回す　W S で傾ける</p>
+    <p class="gesture" data-en-html="Drag to turn · wheel / pinch to zoom<br>Keys: A D turn · W S slide">ドラッグで向きを変える ・ ホイール / ピンチで拡大<br>キー：A D で回す　W S で送る</p>
 
     <div class="promo" id="promo" hidden>
       <div class="promo-card" role="dialog" aria-modal="true" aria-labelledby="promoTitle">
@@ -438,22 +438,24 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 function createKleinChess() {
   'use strict';
-  // Klein chess: chess on both faces of a 5 x 6 Klein bottle. Its orientation double cover is a torus, so the
-  // rules live on a plain 5 x 12 torus (x mod 5, y mod 12, no twist). Rows 0..5 = front face, 6..11 = back face
-  // (drawing only). Black's army is the back-face image of White's under the deck map d(x, y) = (4 - x, y + 6).
-  // Both armies face +y. No castling, no promotion, no en passant; pawns walk round forever.
+  // Klein chess: 8 files round the tube x 10 rows along a Klein bottle, ONE-sided (no back face).
+  // Files join round the tube as usual (x mod 8). Crossing the seam between row 9 and row 0 comes back
+  // mirrored: x -> 7 - x, and a piece's sideways direction flips with it. In the plane that covers the bottle
+  // this is the glide (x, y) ~ (7 - x, y + 10), so every move is a straight line there.
+  // Both armies face +y (the bottle's length has a direction that the glide keeps). Pawns never promote.
   const T = 0;
-  const W = 5, H = 12, NN = 60;
+  const W = 8, H = 10, NN = 80;
   const now = (typeof performance !== 'undefined' && performance && typeof performance.now === 'function')
     ? function () { return performance.now(); }
     : function () { return Date.now(); };
 
   // ---------------------------------------------------------------- geometry
-  function wrapXY(x, y) {
-    const q = Math.floor(x / W);
-    x -= q * W;
-    y = (y - q * T) % H;
-    if (y < 0) y += H;
+  function wrapXY(x, y) {                           // a point of the covering plane -> its square
+    const q = Math.floor(y / H);
+    y -= q * H;
+    if (q & 1) x = W - 1 - x;
+    x %= W;
+    if (x < 0) x += W;
     return y * W + x;
   }
 
@@ -480,17 +482,22 @@ function createKleinChess() {
     PCAP[2 * k + 1] = wrapXY(x + 1, y + 1);
     PFROM[2 * k] = wrapXY(x + 1, y - 1);
     PFROM[2 * k + 1] = wrapXY(x - 1, y - 1);
-    REL[k] = y;                                     // pawn rows relative to the own start (White 1, Black 7)
-    REL[NN + k] = (y + 6) % H;
+    REL[k] = y;
+    REL[NN + k] = (y + 5) % H;
   }
-  const rayList = [];
+  // A ray is the straight line in the covering plane. It ends when it comes back to its start square (maybe
+  // facing the mirrored way). A diagonal may pass a square twice, facing two ways; only the first pass is
+  // kept (the second can only be reached if the square was empty the first time).
+  const rayList = [], rseen = new Int32Array(NN).fill(-1);
   for (let d = 0; d < 8; d++) {
     for (let k = 0; k < NN; k++) {
       ROFF[d * NN + k] = rayList.length;
-      let s = k;
-      for (let n = 0; n < NN; n++) {             // a ray ends when it comes back to its start
-        s = STEP[d * NN + s];
+      const x = k % W, y = (k / W) | 0, tag = d * NN + k;
+      for (let n = 1; n <= 2 * NN; n++) {
+        const s = wrapXY(x + n * DX[d], y + n * DY[d]);
         if (s === k) break;
+        if (rseen[s] === tag) continue;
+        rseen[s] = tag;
         rayList.push(s);
       }
       REND[d * NN + k] = rayList.length;
@@ -522,13 +529,15 @@ function createKleinChess() {
   const M21 = 0x1FFFFF;
   function key53(lo, hi) { return (hi & M21) * 4294967296 + (lo >>> 0); }
 
-  // Rights word (= pos.unmoved, no castling): bit x = unmoved white pawn on (x,1), bit 5+x = unmoved black
-  // pawn on (x,7). A bit is cleared when anything moves from or to that square.
-  const RMASK = new Int32Array(NN).fill(0x3FF);
+  // Rights word: bits 0..3 castling (1 white O-O, 2 white O-O-O, 4 black O-O, 8 black O-O-O),
+  // bits 4..11 unmoved white pawn on (x,1), bits 12..19 unmoved black pawn on (x,6).
+  const RMASK = new Int32Array(NN).fill(0xFFFFF);
+  RMASK[4] &= ~3; RMASK[0] &= ~2; RMASK[7] &= ~1;
+  RMASK[44] &= ~12; RMASK[40] &= ~8; RMASK[47] &= ~4;
   const DBL = new Int32Array(2 * NN);               // double-step right of a white (k) / black (NN+k) pawn
-  for (let x = 0; x < W; x++) {
-    RMASK[W + x] &= ~(1 << x); DBL[W + x] = 1 << x;
-    RMASK[7 * W + x] &= ~(1 << (5 + x)); DBL[NN + 7 * W + x] = 1 << (5 + x);
+  for (let x = 0; x < 8; x++) {
+    RMASK[8 + x] &= ~(1 << (4 + x)); DBL[8 + x] = 1 << (4 + x);
+    RMASK[48 + x] &= ~(1 << (12 + x)); DBL[NN + 48 + x] = 1 << (12 + x);
   }
 
   // ---------------------------------------------------------------- board state (internal)
@@ -542,7 +551,7 @@ function createKleinChess() {
   let sp = 0;
   const HL = new Int32Array(1024), HH = new Int32Array(1024);   // position keys: game + search path
   let hp = 0;
-  // internal move: from | to << 7
+  const CF = 1 << 14;                               // internal move: from | to << 7 | castle flag
 
   function fullHash() {
     let lo = 0, hi = 0;
@@ -568,6 +577,12 @@ function createKleinChess() {
     else hm++;
     bd[from] = 0; bd[to] = p;
     if (p === 6) kW = to; else if (p === -6) kB = to;
+    if (m & CF) {
+      const rf = to > from ? from + 3 : from - 4, rto = to > from ? from + 1 : from - 1, r = bd[rf];
+      bd[rf] = 0; bd[rto] = r;
+      const ri = (r + 6) * NN;
+      lo ^= ZL[ri + rf] ^ ZL[ri + rto]; hi ^= ZH[ri + rf] ^ ZH[ri + rto];
+    }
     const nr = rt & RMASK[from] & RMASK[to];
     if (nr !== rt) {
       let d = nr ^ rt;
@@ -584,6 +599,10 @@ function createKleinChess() {
     bd[from] = p; bd[to] = cap;
     if (cap !== 0) cnt[cap + 6]++;
     if (p === 6) kW = from; else if (p === -6) kB = from;
+    if (m & CF) {
+      const rf = to > from ? from + 3 : from - 4, rto = to > from ? from + 1 : from - 1;
+      bd[rf] = bd[rto]; bd[rto] = 0;
+    }
     rt = U_RT[sp]; hm = U_HM[sp]; hLo = U_LO[sp]; hHi = U_HI[sp]; stm = -stm; hp--;
   }
 
@@ -635,13 +654,12 @@ function createKleinChess() {
     if (cnt[7] + cnt[5] + cnt[10] + cnt[2] + cnt[11] + cnt[1] !== 0) return false;   // P, R, Q
     return cnt[8] + cnt[4] + cnt[9] + cnt[3] <= 1;                                   // one minor at most
   }
-  // Which material (one or two pieces besides the king) can ever mate a bare king on the 5 x 12 torus?
+  // Which material (one or two pieces besides the king) can ever mate a bare king on this bottle?
   // Code: 0 none, t single piece type, 8*t1 + t2 two pieces (t1 <= t2). From a check of all placements
-  // (test/klein_matefacts.js): a mate position exists for B, Q, P+B, P+Q, N+N, N+B, N+R, N+Q, B+B, B+R, B+Q,
-  // R+R, R+Q, Q+Q; never for P, N, R, P+P, P+N, P+R. (The rule draw K+B v K is still applied as specified.)
+  // (test/matefacts.js). The rule draw K+B v K / K+N v K is still applied as the rules say.
   const CANMATE = new Uint8Array(64);
   (function () {
-    const yes = [3, 5, 11, 13, 18, 19, 20, 21, 27, 28, 29, 36, 37, 45];
+    const yes = [3, 4, 5, 11, 12, 13, 19, 20, 21, 27, 28, 29, 36, 37, 45];   // B, R, Q, P+B, P+R, P+Q, N+B, N+R, N+Q, B+B, B+R, B+Q, R+R, R+Q, Q+Q
     for (let i = 0; i < yes.length; i++) CANMATE[yes[i]] = 1;
   })();
   function matCode(side) {                          // -1 for three or more pieces
@@ -707,6 +725,7 @@ function createKleinChess() {
           const t = STEP[d * NN + k], q = bd[t] * me;
           if (q < 0 || (q === 0 && all)) ML[n++] = k | (t << 7);
         }
+        if (all && (rt & 15) !== 0) n = genCastle(n, k);
       } else {
         const d0 = p === 3 ? 4 : 0, d1 = p === 4 ? 4 : 8;
         if (++stamp > 0x3FFFFFFF) { SEEN.fill(0); stamp = 1; }
@@ -723,6 +742,23 @@ function createKleinChess() {
           }
         }
       }
+    }
+    return n;
+  }
+
+  function genCastle(n, k) {
+    if (stm > 0) {
+      if (k !== 4) return n;
+      if ((rt & 1) && bd[5] === 0 && bd[6] === 0 && bd[7] === 4 &&
+          !attacked(4, -1) && !attacked(5, -1) && !attacked(6, -1)) ML[n++] = 4 | (6 << 7) | CF;
+      if ((rt & 2) && bd[3] === 0 && bd[2] === 0 && bd[1] === 0 && bd[0] === 4 &&
+          !attacked(4, -1) && !attacked(3, -1) && !attacked(2, -1)) ML[n++] = 4 | (2 << 7) | CF;
+    } else {
+      if (k !== 44) return n;
+      if ((rt & 4) && bd[45] === 0 && bd[46] === 0 && bd[47] === -4 &&
+          !attacked(44, 1) && !attacked(45, 1) && !attacked(46, 1)) ML[n++] = 44 | (46 << 7) | CF;
+      if ((rt & 8) && bd[43] === 0 && bd[42] === 0 && bd[41] === 0 && bd[40] === -4 &&
+          !attacked(44, 1) && !attacked(43, 1) && !attacked(42, 1)) ML[n++] = 44 | (42 << 7) | CF;
     }
     return n;
   }
@@ -801,18 +837,15 @@ function createKleinChess() {
 
   // ---------------------------------------------------------------- evaluation
   // Weights in centipawns; [mg, eg] pairs are blended by game phase. Piece index 0..6 = -, P, N, B, R, Q, K.
-  // 5 x 12 torus: each diagonal is ONE closed line through all 60 squares (gcd(5, 12) = 1), so bishops are
-  // colour-free and see far; a rank is only 4 squares, so rooks lose some of their usual edge over bishops.
-  // pawnRow is indexed by the row relative to the own start: 1 start, 2..5 open, 6 enemy back rank,
-  // 7 enemy pawn row, 8..11 behind the enemy, 0 own back rank (pawns never promote, they just walk round).
+    // Bishops change colour at the seam here, as on the twisted torus, so that board's weights are the start.
   const WEIGHTS = {
-    mat: [[0, 0], [90, 100], [300, 280], [400, 420], [470, 520], [1000, 1020]],
-    pawnRow: [[-4, -4], [0, 0], [3, 2], [6, 4], [10, 6], [16, 8], [10, 4], [5, 2], [0, 0], [-3, -2], [-5, -4], [-5, -4]],
-    pawnBlocked: [4, 8], pawnSupport: [6, 4], mob: [[0, 0], [0, 0], [4, 4], [4, 4], [3, 5], [2, 3]],
-    threatPawn: [25, 25], threatLower: [20, 20], hanging: [25, 26], ksUnit: [4, 3, 4, 5], ksPawn: [3], ksScale: [6],
-    ksDefend: [10], bishopPair: [10, 15], tempo: [8], noMate: [8]
+    mat: [[0, 0], [90, 90], [290, 230], [385, 430], [580, 600], [1050, 1045]],
+    pawnRow: [[0, -6], [-4, -3], [2, -10], [10, -6], [12, -12], [9, -12], [6, -17], [4, -22], [0, -10], [0, -7]],
+    pawnBlocked: [0, 11], pawnSupport: [1, -22], mob: [[0, 0], [0, 0], [-5, -23], [12, 23], [11, 11], [10, 13]],
+    threatPawn: [31, 25], threatLower: [17, 20], hanging: [25, 29], ksUnit: [4, 2, 4, 5], ksPawn: [2], ksScale: [6],
+    ksDefend: [17], bishopPair: [20, 30], tempo: [7], noMate: [8]
   };
-  const MOB_CAP = [0, 0, 8, 30, 15, 45, 0];
+  const MOB_CAP = [0, 0, 8, 24, 24, 40, 0];
   const PHASE = [0, 0, 1, 1, 2, 4, 0];
   const MAT_MG = new Int32Array(7), MAT_EG = new Int32Array(7), MOB_MG = new Int32Array(7), MOB_EG = new Int32Array(7);
   const PROW_MG = new Int32Array(2 * NN), PROW_EG = new Int32Array(2 * NN);   // pawn value incl. row, per square
@@ -842,8 +875,6 @@ function createKleinChess() {
   const PATT = new Uint8Array(NN);                  // pawn attacks: bit 1 white, bit 2 black
   const AW = new Uint8Array(NN), AB = new Uint8Array(NN);   // piece attacks per square (white / black)
   const LW = new Uint8Array(NN), LB = new Uint8Array(NN);   // least valuable piece type attacking it
-  const ESEEN = new Int32Array(NN);
-  let estamp = 0;
 
   let ECK = null, ECV = null;
   const EC_MASK = (1 << 16) - 1;
@@ -855,28 +886,13 @@ function createKleinChess() {
     return v;
   }
 
-  // Bare king: there is no edge to push it to, so reward (a) few flight squares, (b) a small box: the number of
-  // squares the lone king could reach by walking over unattacked squares (a rook's rank + file already cut the
-  // torus into a rectangle that can be shrunk), and (c) the attacking king close by.
-  const MQ = new Uint8Array(NN);
-  function mopUp(lone, king, A, pbit) {             // A / pbit: the strong side's attacks
+  function mopUp(lone, king, A, pbit) {             // lone king's flight squares, distance between kings
     let esc = 0;
     for (let d = 0; d < 8; d++) {
       const s = STEP[d * NN + lone];
-      if (A[s] === 0 && (PATT[s] & pbit) === 0) esc++;   // empty, or an undefended piece it may take
+      if (bd[s] === 0 && A[s] === 0 && (PATT[s] & pbit) === 0) esc++;
     }
-    if (++estamp > 0x3FFFFFFF) { ESEEN.fill(0); estamp = 1; }
-    let qh = 0, qt = 0;
-    MQ[qt++] = lone; ESEEN[lone] = estamp;
-    while (qh < qt) {
-      const k = MQ[qh++];
-      for (let d = 0; d < 8; d++) {
-        const s = STEP[d * NN + k];
-        if (ESEEN[s] === estamp || A[s] !== 0 || (PATT[s] & pbit) !== 0) continue;
-        ESEEN[s] = estamp; MQ[qt++] = s;
-      }
-    }
-    return 200 + 25 * (8 - esc) + 3 * (NN - qt) + 12 * (8 - KDIST[king * NN + lone]);
+    return 200 + 25 * (8 - esc) + 12 * (8 - KDIST[king * NN + lone]);
   }
 
   function evalFull() {
@@ -921,19 +937,15 @@ function createKleinChess() {
           if (bd[q] * s <= 0 && (PATT[q] & ebit) === 0) mob++;
         }
       } else {
-        // the two directions of a line run round the same closed loop: count each square once
         const d0 = t === 3 ? 4 : 0, d1 = t === 4 ? 4 : 8;
-        if (++estamp > 0x3FFFFFFF) { ESEEN.fill(0); estamp = 1; }
         for (let d = d0; d < d1; d++) {
           const ix = d * NN + k, e = REND[ix];
           for (let i = ROFF[ix]; i < e; i++) {
             const q = RAYS[i], c = bd[q];
-            const fresh = ESEEN[q] !== estamp;
-            ESEEN[q] = estamp;
             A[q]++; if (L[q] > t) L[q] = t;
-            if (fresh && NEAR[eko + q]) hits++;
-            if (c === 0) { if (fresh && (PATT[q] & ebit) === 0) mob++; continue; }
-            if (fresh && c * s < 0) mob++;
+            if (NEAR[eko + q]) hits++;
+            if (c === 0) { if ((PATT[q] & ebit) === 0) mob++; continue; }
+            if (c * s < 0) mob++;
             break;
           }
         }
@@ -1170,7 +1182,7 @@ function createKleinChess() {
         MS[i] = sc - 1;
       }
       const quiet = bd[(m >> 7) & 127] === 0;
-      const full = inChk || bd[m & 127] === kc || (npin !== 0 && pinned(ply, npin, m & 127));
+      const full = inChk || (m & CF) !== 0 || bd[m & 127] === kc || (npin !== 0 && pinned(ply, npin, m & 127));
       mk(m);
       if (full && moverInCheck()) { unmk(); continue; }
       legal++;
@@ -1470,10 +1482,13 @@ function createKleinChess() {
   }
 
   // ---------------------------------------------------------------- public API
-  function toExt(m) { return (m & 127) + NN * ((m >> 7) & 127); }
-  function toInt(m) {
-    const from = m % NN, to = ((m - from) / NN) | 0;
-    return from | (to << 7);
+  function toExt(m) { return (m & 127) + 80 * ((m >> 7) & 127); }
+  function toInt(m) {                               // assumes the position is loaded
+    const from = m % 80, to = ((m - from) / 80) | 0;
+    let im = from | (to << 7);
+    const p = bd[from];
+    if (((p === 6 && from === 4) || (p === -6 && from === 44)) && (to === from + 2 || to === from - 2)) im |= CF;
+    return im;
   }
 
   function loadPos(pos, withHistory) {
@@ -1488,7 +1503,7 @@ function createKleinChess() {
       }
     }
     stm = pos.turn === -1 ? -1 : 1;
-    rt = pos.unmoved & 0x3FF;
+    rt = (pos.castle & 15) | ((pos.unmoved & 0xFFFF) << 4);
     hm = pos.half | 0;
     gply = pos.ply | 0;
     sp = 0;
@@ -1505,16 +1520,14 @@ function createKleinChess() {
     HL[hp] = hLo; HH[hp] = hHi & M21;
   }
 
-  // the deck map d(x, y) = (4 - x, y + 6): front face <-> back face of the Klein bottle
-  function deck(k) { const x = k % W, y = (k / W) | 0; return ((y + 6) % H) * W + (W - 1 - x); }
-  const START = [4, 2, 3, 5, 6];                    // R N B Q K on x = 0..4
+  const START = [4, 2, 3, 5, 6, 3, 2, 4];
   function initial() {
     const board = new Int8Array(NN);
-    for (let x = 0; x < W; x++) {
-      board[x] = START[x]; board[W + x] = 1;
-      board[deck(x)] = -START[x]; board[deck(W + x)] = -1;   // row 6: K Q B N R, row 7: pawns
+    for (let x = 0; x < 8; x++) {
+      board[x] = START[x]; board[8 + x] = 1;
+      board[40 + x] = -START[x]; board[48 + x] = -1;
     }
-    const pos = { board: board, turn: 1, ply: 0, castle: 0, unmoved: 0x3FF, half: 0, keys: null };
+    const pos = { board: board, turn: 1, ply: 0, castle: 15, unmoved: 0xFFFF, half: 0, keys: null };
     loadPos(pos, false);
     pos.keys = [key53(hLo, hHi)];
     return pos;
@@ -1531,14 +1544,21 @@ function createKleinChess() {
       if (v === 6) nw++; else if (v === -6) nb++;
     }
     if (nw !== 1 || nb !== 1) throw new Error('each side needs exactly one king');
-    // double-step rights: given ones are kept only where the pawns still stand; missing ones follow the placement
-    let unmoved = typeof o.unmoved === 'number' ? o.unmoved & 0x3FF : 0x3FF;
-    for (let x = 0; x < W; x++) {
-      if (board[W + x] !== 1) unmoved &= ~(1 << x);
-      if (board[7 * W + x] !== -1) unmoved &= ~(1 << (5 + x));
+    // rights: given ones are kept only where the pieces still stand; missing ones follow the placement
+    let castle = typeof o.castle === 'number' ? o.castle & 15 : 15;
+    if (board[4] !== 6) castle &= ~3;
+    if (board[7] !== 4) castle &= ~1;
+    if (board[0] !== 4) castle &= ~2;
+    if (board[44] !== -6) castle &= ~12;
+    if (board[47] !== -4) castle &= ~4;
+    if (board[40] !== -4) castle &= ~8;
+    let unmoved = typeof o.unmoved === 'number' ? o.unmoved & 0xFFFF : 0xFFFF;
+    for (let x = 0; x < 8; x++) {
+      if (board[8 + x] !== 1) unmoved &= ~(1 << x);
+      if (board[48 + x] !== -1) unmoved &= ~(1 << (8 + x));
     }
     const pos = {
-      board: board, turn: o.turn === -1 ? -1 : 1, ply: Math.max(0, o.ply | 0), castle: 0,
+      board: board, turn: o.turn === -1 ? -1 : 1, ply: Math.max(0, o.ply | 0), castle: castle,
       unmoved: unmoved, half: Math.max(0, o.half | 0), keys: null
     };
     loadPos(pos, false);
@@ -1553,13 +1573,13 @@ function createKleinChess() {
 
   function encodePos(pos) {
     return {
-      board: Array.prototype.slice.call(pos.board), turn: pos.turn, ply: pos.ply, castle: 0,
+      board: Array.prototype.slice.call(pos.board), turn: pos.turn, ply: pos.ply, castle: pos.castle,
       unmoved: pos.unmoved, half: pos.half, keys: pos.keys ? pos.keys.slice() : []
     };
   }
 
   function findLegal(m) {
-    if (typeof m !== 'number' || !(m >= 0 && m < NN * NN) || Math.floor(m) !== m) return -1;
+    if (typeof m !== 'number' || !(m >= 0 && m < 6400) || Math.floor(m) !== m) return -1;
     const n = genLegal(0);
     for (let i = 0; i < n; i++) if (toExt(ML[i]) === m) return ML[i];
     return -1;
@@ -1586,8 +1606,8 @@ function createKleinChess() {
     const keys = pos.keys && pos.keys.length ? pos.keys.slice() : [k0];
     keys.push(key53(hLo, hHi));
     return {
-      board: Int8Array.from(bd), turn: stm, ply: (pos.ply | 0) + 1, castle: 0,
-      unmoved: rt & 0x3FF, half: hm, keys: keys
+      board: Int8Array.from(bd), turn: stm, ply: (pos.ply | 0) + 1, castle: rt & 15,
+      unmoved: (rt >> 4) & 0xFFFF, half: hm, keys: keys
     };
   }
 
@@ -1619,10 +1639,14 @@ function createKleinChess() {
     loadPos(pos, false);
     const im = toInt(m), from = im & 127, to = (im >> 7) & 127;
     const piece = bd[from], captured = bd[to];
+    let castle = null;
+    if (im & CF) {
+      castle = to > from ? { rookFrom: from + 3, rookTo: from + 1 } : { rookFrom: from - 4, rookTo: from - 1 };
+    }
     mk(im);
     const check = sideInCheck();
     unmk();
-    return { from: from, to: to, piece: piece, captured: captured, promo: 0, drop: 0, castle: null, check: check };
+    return { from: from, to: to, piece: piece, captured: captured, promo: 0, drop: 0, castle: castle, check: check };
   }
 
   // perft with internal make/unmake; verify = true also checks the incremental state at every node
@@ -1661,33 +1685,22 @@ function createKleinChess() {
     return key53(hLo, hHi);
   }
 
-  // square reached from k by (dx, dy) on the 5 x 12 torus (the colour argument is accepted and ignored)
-  function step(k, dx, dy) { return wrapXY(k % W + dx, ((k / W) | 0) + dy); }
-
-  // static evaluation, centipawns from the side to move's view (for tests / analysis)
-  function evalPos(pos) {
-    loadPos(pos, false);
-    return evalFull();
-  }
-
   return {
     W: W, H: H, NN: NN, T: T,
-    wrapXY: wrapXY, step: step, initial: initial, legalMoves: legalMoves, isLegal: isLegal, play: play,
+    wrapXY: wrapXY, initial: initial, legalMoves: legalMoves, isLegal: isLegal, play: play,
     inCheck: inCheck, result: result, info: info, think: think,
-    encodePos: encodePos, decodePos: decodePos, perft: perft, key: key, deck: deck, evalPos: evalPos
+    encodePos: encodePos, decodePos: decodePos, perft: perft, key: key
   };
 }
 
-/* ================= the game: クラインチェス (chess on both faces of a Klein bottle) ================= */
+/* ================= the game: クラインチェス (chess on a one-sided Klein bottle) ================= */
 const GAME = (() => {
-  const W = 5, H = 12, ROWS = 6;
+  const W = 8, H = 10;
   const NAMES = { 1: ['ポーン', 'Pawn'], 2: ['ナイト', 'Knight'], 3: ['ビショップ', 'Bishop'], 4: ['ルーク', 'Rook'], 5: ['クイーン', 'Queen'], 6: ['キング', 'King'] };
   const VAL = { 1: 1, 2: 3, 3: 3, 4: 5, 5: 9, 6: 0 };
   const xOf = k => k % W, yOf = k => (k / W) | 0;
-  // a square: the face (表 = front, where White starts; 裏 = back, where Black starts), then file and row on that face
-  const sqJa = k => `${yOf(k) < ROWS ? '表' : '裏'}${'abcde'[xOf(k)]}${yOf(k) % ROWS + 1}`;
-  const sqEn = k => `${yOf(k) < ROWS ? 'F' : 'B'}·${'abcde'[xOf(k)]}${yOf(k) % ROWS + 1}`;
-  const sq = k => L(sqJa(k), sqEn(k));
+  const sqName = k => `${'abcdefgh'[xOf(k)]}${yOf(k) + 1}`;
+  const sq = k => sqName(k);
   /* 2D pieces (our own simple silhouettes), drawn in a 40 × 40 box */
   const BASE = '<path d="M10.5 30h19a2 2 0 0 1 2 2v3h-23v-3a2 2 0 0 1 2-2z"/>';
   const KNIGHT_PTS = [[12, 30], [12, 26.5], [13.6, 22.4], [18.2, 18.6], [16.9, 16.2], [13.8, 17.5], [10.6, 17.2], [9.2, 15.8], [9.6, 14.1], [15, 7.8], [18.5, 5.3], [19.5, 2.9], [21.5, 5.1], [26.2, 6.3], [29.6, 9.7], [31.4, 15.2], [31.6, 22.4], [31, 30]];
@@ -1704,119 +1717,141 @@ const GAME = (() => {
     return `<svg class="pc ${white ? 'w' : 'k'}" viewBox="0 0 40 40" aria-hidden="true"><g fill="${white ? '#f4ecdb' : '#26221f'}" stroke="${white ? '#2b2420' : '#e6dbc6'}" stroke-width="${white ? 1.5 : 1.3}" stroke-linejoin="round">${SHAPES[t].replace(/class="d s"/, `fill="none" stroke="${white ? '#2b2420' : '#e6dbc6'}" stroke-width="1.6" stroke-linecap="round"`).replace(/class="d"/, `fill="${white ? '#2b2420' : '#e6dbc6'}" stroke="none"`)}</g></svg>`;
   };
 
-  /* 3D pieces: turned (lathe) pieces standing on the surface; the knight's head is the same outline, cut out */
-  const lathePts = (THREE, list) => list.map(([r, h]) => new THREE.Vector2(r, h));
-  const arc = (cx, cy, rad, a0, a1, n = 8) => { const out = []; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; out.push([cx + rad * Math.cos(a), cy + rad * Math.sin(a)]); } return out; };
-  const BASE_P = [[0, 0], [0.29, 0], [0.305, 0.025], [0.295, 0.055], [0.255, 0.075], [0.25, 0.1]];
-  const PROFILES = {
-    1: [...BASE_P, [0.17, 0.13], [0.125, 0.22], [0.1, 0.3], [0.155, 0.315], [0.155, 0.34], [0.085, 0.36], ...arc(0, 0.45, 0.1, -Math.PI / 2 + 0.6, Math.PI / 2, 8)],
-    3: [...BASE_P, [0.16, 0.14], [0.1, 0.44], [0.16, 0.465], [0.16, 0.49], [0.09, 0.505], ...arc(0, 0.61, 0.118, -Math.PI / 2 + 0.25, Math.PI / 2 - 0.35, 9), [0.03, 0.73], ...arc(0, 0.765, 0.04, -Math.PI / 2, Math.PI / 2, 5)],
-    4: [...BASE_P, [0.21, 0.13], [0.185, 0.44], [0.225, 0.47], [0.225, 0.6], [0.17, 0.6], [0.17, 0.555], [0, 0.555]],
-    5: [...BASE_P, [0.18, 0.14], [0.105, 0.52], [0.175, 0.55], [0.175, 0.575], [0.12, 0.6], [0.19, 0.76], [0.155, 0.77], [0.07, 0.75], ...arc(0, 0.8, 0.05, -Math.PI / 2 + 0.3, Math.PI / 2, 5)],
-    6: [...BASE_P, [0.18, 0.14], [0.11, 0.56], [0.185, 0.59], [0.185, 0.615], [0.125, 0.635], [0.175, 0.79], [0, 0.8]],
-    2: [...BASE_P, [0.2, 0.13], [0.17, 0.2], [0, 0.2]]
-  };
-  const geoCache = {};
-  function geos(THREE, t) {
-    if (geoCache[t]) return geoCache[t];
-    const list = [];
-    const lathe = new THREE.LatheGeometry(lathePts(THREE, PROFILES[t]), 40);
-    lathe.rotateX(Math.PI / 2);           // lathe axis (y) → the surface normal (z)
-    list.push(lathe);
-    if (t === 4) for (let i = 0; i < 4; i++) {          // battlements
-      const b = new THREE.BoxGeometry(0.1, 0.07, 0.09); const a = i * Math.PI / 2 + Math.PI / 4;
-      b.translate(0, 0, 0.6 + 0.04); b.translate(Math.cos(a) * 0.19, Math.sin(a) * 0.19, 0); b.rotateZ(0); list.push(b);
+  /* 3D pieces: flat round tokens sitting IN the glass, the silhouette printed on both faces (the bottle has no
+     back, so a piece must look right from either side) */
+  const SVGATTR = (el, name) => { const m = el.match(new RegExp(name + '="([^"]*)"')); return m ? m[1] : null; };
+  function drawShape(g, t, fill, ink) {   // the 40 × 40 silhouette into a 2D canvas context (already scaled)
+    const parts = SHAPES[t].match(/<(path|circle)[^>]*>/g) || [];
+    for (const el of parts) {
+      const cls = SVGATTR(el, 'class') || '';
+      let p;
+      if (el.startsWith('<circle')) { p = new Path2D(); p.arc(+SVGATTR(el, 'cx'), +SVGATTR(el, 'cy'), +SVGATTR(el, 'r'), 0, 2 * Math.PI); }
+      else p = new Path2D(SVGATTR(el, 'd'));
+      if (cls === 'd s') { g.strokeStyle = fill; g.lineWidth = 1.7; g.lineCap = 'round'; g.stroke(p); }
+      else if (cls === 'd') { g.fillStyle = fill; g.fill(p); }
+      else { g.fillStyle = ink; g.fill(p); }
     }
-    if (t === 5) for (let i = 0; i < 8; i++) { const s = new THREE.SphereGeometry(0.032, 12, 8); const a = i * Math.PI / 4; s.translate(Math.cos(a) * 0.175, Math.sin(a) * 0.175, 0.775); list.push(s); }
-    if (t === 6) { const v = new THREE.BoxGeometry(0.045, 0.045, 0.17); v.translate(0, 0, 0.88); const h = new THREE.BoxGeometry(0.15, 0.045, 0.045); h.translate(0, 0, 0.9); list.push(v, h); }
-    if (t === 2) {
-      const sh = new THREE.Shape(KNIGHT_PTS.map(([x, y]) => new THREE.Vector2(x, y)));
-      const g = new THREE.ExtrudeGeometry(sh, { depth: 4.6, bevelEnabled: true, bevelThickness: 1.1, bevelSize: 0.9, bevelSegments: 3, curveSegments: 6 });
-      g.translate(-21, -30, -2.3);
-      g.scale(0.0215, -0.0215, 0.0215);     // SVG y runs down
-      // stand the outline up: its height → the normal (z), the way the head looks (−x) → forward (+y)
-      g.applyMatrix4(new THREE.Matrix4().set(0, 0, -1, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1));
-      g.translate(0, 0, 0.19);
-      list.push(g);
-    }
-    for (const g of list) g.userData.shared = true;
-    return (geoCache[t] = list);
+  }
+  const faceTex = {};
+  function faceTexture(THREE, code) {
+    if (faceTex[code]) return faceTex[code];
+    const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
+    const g = c.getContext('2d'), white = code > 0;
+    const bg = white ? '#efe6d2' : '#2a2420', ink = white ? '#2a221d' : '#ece2cf', rim = white ? '#b9a98c' : '#6d5f52';
+    g.fillStyle = bg; g.fillRect(0, 0, S, S);
+    g.strokeStyle = rim; g.lineWidth = 7; g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 16, 0, 2 * Math.PI); g.stroke();
+    g.save(); g.translate(S / 2, S / 2 + 4); g.scale(4.5, 4.5); g.translate(-20, -20);
+    drawShape(g, Math.abs(code), bg, ink);
+    g.restore();
+    const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 4;
+    return (faceTex[code] = tx);
+  }
+  const R0 = 0.42, TH = 0.12;
+  let tokenGeo = null, faceGeoF = null, faceGeoB = null;
+  function tokenGeos(THREE) {
+    if (tokenGeo) return;
+    const prof = [[R0 - 0.035, -TH / 2], [R0 - 0.01, -TH / 2 + 0.008], [R0, -TH / 2 + 0.03], [R0, TH / 2 - 0.03], [R0 - 0.01, TH / 2 - 0.008], [R0 - 0.035, TH / 2]];
+    tokenGeo = new THREE.LatheGeometry(prof.map(([r, z]) => new THREE.Vector2(r, z)), 48);
+    tokenGeo.rotateX(Math.PI / 2);                          // lathe axis (y) → the glass normal (z)
+    faceGeoF = new THREE.CircleGeometry(R0 - 0.034, 48); faceGeoF.translate(0, 0, TH / 2);
+    faceGeoB = new THREE.CircleGeometry(R0 - 0.034, 48); faceGeoB.rotateY(Math.PI); faceGeoB.translate(0, 0, -TH / 2);   // reads right from behind
+    for (const g of [tokenGeo, faceGeoF, faceGeoB]) g.userData.shared = true;
   }
 
-
-  /* the board as printed on the glass: the front face (rows 1–6, warm wood) and the back face (rows 7–12, cool) */
+  /* the board printed on the glass: 8 files × 10 rows; the red line is the seam, where the tube comes back mirrored */
   function boardCanvas() {
     const cs = 160, c = document.createElement('canvas'); c.width = W * cs; c.height = H * cs;
     const g = c.getContext('2d');
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const dark = (x + y) % 2 === 0, back = y >= ROWS, px = x * cs, py = (H - 1 - y) * cs;
-      g.fillStyle = back ? (dark ? '#4f6f86' : '#b9cfdd') : (dark ? '#9a7351' : '#e5d2ae'); g.fillRect(px, py, cs, cs);
-      g.fillStyle = dark ? 'rgba(255,245,230,.6)' : 'rgba(40,30,20,.55)';
+      const dark = (x + y) % 2 === 0, px = x * cs, py = (H - 1 - y) * cs;
+      g.fillStyle = dark ? '#9a7351' : '#e5d2ae'; g.fillRect(px, py, cs, cs);
+      g.fillStyle = dark ? 'rgba(255,245,230,.55)' : 'rgba(40,30,20,.5)';
       g.font = '600 24px "IBM Plex Mono", monospace'; g.textBaseline = 'bottom';
-      g.fillText(sqEn(y * W + x).replace('·', ''), px + 8, py + cs - 6);
+      g.fillText(sqName(y * W + x), px + 8, py + cs - 6);
     }
     g.strokeStyle = 'rgba(30,20,10,.5)'; g.lineWidth = 3;
     for (let x = 0; x <= W; x++) { g.beginPath(); g.moveTo(x * cs, 0); g.lineTo(x * cs, H * cs); g.stroke(); }
     for (let y = 0; y <= H; y++) { g.beginPath(); g.moveTo(0, y * cs); g.lineTo(W * cs, y * cs); g.stroke(); }
-    // where one face turns into the other
-    g.fillStyle = '#e5484d'; g.fillRect(0, (H - ROWS) * cs - 5, c.width, 10); g.fillRect(0, 0, c.width, 6); g.fillRect(0, c.height - 6, c.width, 6);
+    g.fillStyle = '#e5484d'; g.fillRect(0, 0, c.width, 7); g.fillRect(0, c.height - 7, c.width, 7);
     return c;
   }
 
   const KN = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
   const ORTH = [[1, 0], [-1, 0], [0, 1], [0, -1]], DIAG = [[1, 1], [1, -1], [-1, 1], [-1, -1]];
   const pname = t => L(NAMES[t][0], NAMES[t][1]);
+  const vectors = code => {
+    const t = Math.abs(code);
+    if (t === 1) return [[0, 1, false], [0, 2, false], [1, 1, false], [-1, 1, false]];
+    if (t === 2) return KN.map(([a, b]) => [a, b, false]);
+    if (t === 3) return DIAG.map(([a, b]) => [a, b, true]);
+    if (t === 4) return ORTH.map(([a, b]) => [a, b, true]);
+    return [...ORTH, ...DIAG].map(([a, b]) => [a, b, t === 5]);
+  };
+  // a move is a straight line in the plane that covers the bottle: n steps of (dx, dy) from the start
+  const stepN = (E0, k, dx, dy, n) => E0.wrapXY(xOf(k) + n * dx, yOf(k) + n * dy);
+  function crossesSeam(pos, info) {   // does the move's straight path pass the seam (an odd number of times)?
+    const E0 = createKleinChess.__shared || (createKleinChess.__shared = createKleinChess());
+    if (info.castle) return false;
+    let best = null;
+    for (const [dx, dy, slide] of vectors(info.piece)) {
+      for (let n = 1; n <= 2 * W * H; n++) {
+        const k = stepN(E0, info.from, dx, dy, n);
+        if (k === info.to) { if (!best || n < best.n) best = { n, y: yOf(info.from) + n * dy }; break; }
+        if (!slide || pos.board[k]) break;
+      }
+    }
+    return !!best && (best.y < 0 || best.y >= H);
+  }
 
   return {
-    id: 'klein-chess', storeKey: 'kchess', title: ['クラインチェス', 'Klein Chess'],
+    id: 'klein-chess', storeKey: 'kchess1', title: ['クラインチェス', 'Klein Chess'],
     engineName: 'createKleinChess', engineSource: createKleinChess.toString(), create: () => createKleinChess(),
-    variants: [{ key: 'std', T: 0, name: () => L('クラインチェス', 'Klein Chess'), tag: null }],
+    variants: [{ key: 'klein', T: 0, name: () => L('クラインチェス', 'Klein Chess'), tag: null }],
     W, H, KING: 6,
-    klein: { scale: 1.6, fat: 1.35, minR: 0.2, s0: 0, vOff: -Math.PI, opacity: [0.62, 0.5], pieceFit: 0.8, pieceMax: 1.05, spinHome: -0.9 },
-    view: { elev: 0.3, halfW: 3.4, halfH: 4.1 },
+    klein: { scale: 1.6, fat: 1.4, minR: 0.24, sHome: 0.28, opacity: [0.62, 0.48], pieceFit: 0.92, pieceMax: 0.9, spinHome: -0.6 },
+    view: { elev: 0.3, halfW: 3.4, halfH: 4.0 },
     light: { sky: 0xf6efe4, ground: 0x2a2219 },
-    accentHex: 0x4fb3ff, lastHex: 0xf2c14e, capLift: 0.02,
+    accentHex: 0x4fb3ff, lastHex: 0xf2c14e, capLift: 0,
     sound: { rate: 0.82, gain: 1.25, lowpass: 2400 },
     sideName: c => c === 1 ? L('白', 'White') : L('黒', 'Black'),
-    colorLabel: c => c === 1 ? L('白（先手・表）', 'White (first, front)') : L('黒（後手・裏）', 'Black (second, back)'),
+    colorLabel: c => c === 1 ? L('白（先手）', 'White (first)') : L('黒（後手）', 'Black (second)'),
     checkWord: () => L('チェック', 'Check'),
     home: () => null,
     flipFor: () => false,
     forward: () => 1,
-    hops: code => Math.abs(code) === 2 ? 0.5 : 0,
-    vectors: code => {
-      const t = Math.abs(code);
-      if (t === 1) return [[0, 1, false], [0, 2, false], [1, 1, false], [-1, 1, false]];
-      if (t === 2) return KN.map(([a, b]) => [a, b, false]);
-      if (t === 3) return DIAG.map(([a, b]) => [a, b, true]);
-      if (t === 4) return ORTH.map(([a, b]) => [a, b, true]);
-      return [...ORTH, ...DIAG].map(([a, b]) => [a, b, t === 5]);
-    },
-    step: (E0, k, dx, dy) => E0.wrapXY(k % W + dx, ((k / W) | 0) + dy),
-    decode: m => ({ from: m % 60, to: ((m / 60) | 0) % 60, promo: 0, drop: null }),
+    homeRow: side => side === 1 ? 2 : 7,
+    hops: code => Math.abs(code) === 2 ? 0.35 : 0,
+    vectors,
+    step: (E0, k, dx, dy) => E0.wrapXY(xOf(k) + dx, yOf(k) + dy),
+    stepN,
+    decode: m => ({ from: m % 80, to: ((m / 80) | 0) % 80, promo: 0, drop: null }),
     promoTitle: () => '', promoOptions: (pos, list) => list.map(mv => ({ m: mv.m, html: '', label: '' })),
     boardCanvas,
     tone: (x, y) => (x + y) % 2 === 0,
-    cellClass: (x, y) => [...(y >= ROWS ? ['ura'] : []), ...(y % ROWS === ROWS - 1 ? ['seam-top'] : [])],
-    // the flat map: forward is up for both; White sees its front face at the bottom, Black its back face
-    mapToBoard: (dc, dr, side) => [dc, (side === 1 ? 0 : ROWS) + (H - 1 - dr)],
+    cellClass: (x, y) => y === H - 1 ? ['seam-top'] : [],
+    // the flat map: forward is up for both armies; each player sees their own army at the bottom. Above row 10
+    // (Black's map: in the middle) the red seam: past it the board comes back mirrored.
+    mapToBoard: (dc, dr, side) => [dc, (side === 1 ? 0 : 5) + (H - 1 - dr)],
     seams: [],
     squareName: sq,
     pieceName: code => `${code > 0 ? L('白', 'White') : L('黒', 'Black')}${L('の', ' ')}${pname(Math.abs(code))}`,
     piece2D,
     sideMark: c => piece2D(6 * c),
     materials: THREE => ({
-      w: new THREE.MeshStandardMaterial({ color: 0xf2e9d6, roughness: 0.42, metalness: 0, envMapIntensity: 0.8 }),
+      w: new THREE.MeshStandardMaterial({ color: 0xe9dfca, roughness: 0.4, metalness: 0, envMapIntensity: 0.8 }),
       k: new THREE.MeshStandardMaterial({ color: 0x2b2521, roughness: 0.3, metalness: 0, envMapIntensity: 1.0 })
     }),
     makePiece(THREE, code, mats) {
-      const grp = new THREE.Group(), mat = code > 0 ? mats.w : mats.k;
-      for (const g of geos(THREE, Math.abs(code))) grp.add(new THREE.Mesh(g, mat));
+      tokenGeos(THREE);
+      const grp = new THREE.Group();
+      grp.add(new THREE.Mesh(tokenGeo, code > 0 ? mats.w : mats.k));
+      const fm = new THREE.MeshStandardMaterial({ map: faceTexture(THREE, code), roughness: code > 0 ? 0.42 : 0.32, metalness: 0, envMapIntensity: 0.8 });
+      grp.add(new THREE.Mesh(faceGeoF, fm), new THREE.Mesh(faceGeoB, fm));
       return grp;
     },
     handEmpty: () => '',
     handItems(pos, color) {
-      const have = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }, start = { 1: 5, 2: 1, 3: 1, 4: 1, 5: 1 };
+      const have = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }, start = { 1: 8, 2: 2, 3: 2, 4: 2, 5: 1 };
       for (const v of pos.board) if (v && Math.sign(v) === -color && Math.abs(v) < 6) have[Math.abs(v)]++;
       const out = [];
       for (const t of [5, 4, 3, 2, 1]) { const n = Math.max(0, start[t] - have[t]); if (n) out.push({ html: piece2D(-color * t), n, label: `${pname(t)} ×${n}` }); }
@@ -1829,36 +1864,40 @@ const GAME = (() => {
     moveText(prev, m, info) {
       const c = info.piece > 0 ? 1 : -1, t = Math.abs(info.piece);
       const side = [c === 1 ? '白' : '黒', c === 1 ? 'White' : 'Black'];
+      if (info.castle) {
+        const long = info.to < info.from;
+        return { ja: `${side[0]} キャスリング（${long ? 'クイーン' : 'キング'}側）${info.check ? ' チェック' : ''}`, en: `${side[1]} castles ${long ? 'queenside' : 'kingside'}${info.check ? ' check' : ''}` };
+      }
       const tail = [info.captured ? ` ×${NAMES[Math.abs(info.captured)][0]}` : '', info.captured ? ` ×${NAMES[Math.abs(info.captured)][1]}` : ''];
       const chk = info.check ? [' チェック', ' check'] : ['', ''];
-      const cross = (yOf(info.from) < ROWS) !== (yOf(info.to) < ROWS) ? [yOf(info.to) < ROWS ? '（表へ）' : '（裏へ）', yOf(info.to) < ROWS ? ' (to the front)' : ' (to the back)'] : ['', ''];
-      return { ja: `${side[0]} ${NAMES[t][0]} ${sqJa(info.from)}→${sqJa(info.to)}${cross[0]}${tail[0]}${chk[0]}`, en: `${side[1]} ${NAMES[t][1]} ${sqEn(info.from)}–${sqEn(info.to)}${cross[1]}${tail[1]}${chk[1]}` };
+      const cross = crossesSeam(prev, info) ? ['（継ぎ目ごし）', ' (across the seam)'] : ['', ''];
+      return { ja: `${side[0]} ${NAMES[t][0]} ${sqName(info.from)}→${sqName(info.to)}${cross[0]}${tail[0]}${chk[0]}`, en: `${side[1]} ${NAMES[t][1]} ${sqName(info.from)}–${sqName(info.to)}${cross[1]}${tail[1]}${chk[1]}` };
     },
     reasonText: r => ({ mate: L('チェックメイト', 'checkmate'), stalemate: L('ステイルメイト', 'stalemate'), repetition: L('同じ局面が3回', 'threefold repetition'),
       fifty: L('50手ルール', '50-move rule'), material: L('駒が足りない', 'insufficient material'), limit: L('手数の上限', 'move limit'), resign: L('投了', 'resignation') })[r] || '',
-    brandDims: () => L(['クラインの壺の表と裏', '5 × 6 × 2面 = 60マス'], ['Both faces of a Klein bottle', '5 × 6 × 2 faces = 60 squares']),
+    brandDims: () => L(['クラインの壺', '8 × 10 = 80マス', '表も裏もない'], ['Klein bottle', '8 × 10 = 80 squares', 'one-sided']),
     variantNote: () => '',
-    netNote: () => L('↑が前（両軍とも）。茶色が表（白の世界）、青が裏（黒の世界）。赤い線を越えると反対の面に出ます。枠の外の薄いマスは反対側の続きです。駒を押してから、行き先を押します。',
-      '↑ is forward (for both armies). Brown is the front face (White’s world), blue the back face (Black’s). Cross a red line and you come out on the other face. Faded squares outside the frame continue from the far side. Tap a piece, then its destination.'),
+    netNote: () => L('↑が前（両軍とも）。赤い線が継ぎ目で、越えると左右が入れ替わって続きます（aの列はhの列へ）。枠の外の薄いマスは、その先に続くマスです。駒を押してから行き先を押します。',
+      '↑ is forward (for both armies). The red line is the seam: past it the board carries on mirrored, left and right swapped (file a joins file h). Faded squares outside the frame show what lies beyond. Tap a piece, then its destination.'),
     winSub: () => L('最強に勝ちました。名前を残せます。', 'You beat the Strongest! Leave your name below.'),
     hallSub: () => L('最強に勝つと、ここに名前が残ります。', 'Beat the Strongest and your name goes here.'),
     onlineIntro: c1 => L(`同じ部屋の名前を入れた2人で対戦できます。先に入った人が${c1}です。`, `Two people who enter the same room name play each other. Whoever joins first plays ${c1}.`),
     rules: () => LANG === 'en' ? [
-      'The board is <b>a Klein bottle</b> — and you play on <b>both of its faces</b>: 5 files round the tube × 6 rows along the bottle on each face, 60 squares in all.',
-      '<b>White starts on the front face, Black exactly behind it on the back face</b>, mirror images of each other: pawns in front of rook, knight, bishop, queen, king.',
-      'Both armies face <b>the same way</b>. March 4 rows forward and you cross the red line, slipping through the neck of the bottle onto the other face — straight into the enemy’s back rank from behind. Files go round the tube and join up too.',
-      '<b>Pawns never promote</b>; a pawn may move two squares on its own first move only. No castling, no en passant.',
+      'The board is <b>a Klein bottle</b>: 8 files round the tube × 10 rows along the bottle, 80 squares. It has no edge — and <b>no back</b>: the pieces sit in the glass and look the same from either side.',
+      'Files go round the tube and join up as usual. But go once along the bottle, across the red <b>seam</b>, and the board comes back <b>mirrored</b>: left and right swap (file a carries on as file h, b as g, …). A long move keeps going straight — its sideways direction flips at the seam.',
+      'So a rook going up a file comes back down the mirror file (a and h are one line of 20 squares), and a bishop changes square colour at the seam and can reach every square.',
+      'Both armies face <b>the same way</b>: White on rows 1–2, Black on rows 6–7. White’s pawns march at Black’s back rank; Black’s pawns march across the seam at White’s back rank — which they meet mirrored (king and queen swapped).',
+      '<b>Pawns never promote</b>; they keep marching round. A pawn may move two squares on its own first move only. No en passant. <b>Castling</b> works as usual (king and rook unmoved, nothing in between, not out of, through or into check).',
       'Checkmate wins. Stalemate, threefold repetition, the 50-move rule and insufficient material are draws. White moves first.',
-      'A bit of mathematics: the two faces of a Klein bottle, taken together, form a <b>torus</b> (its orientation double cover). So this is secretly chess on a 5 × 12 doughnut — dressed as a bottle.',
       'Beat the <b>Strongest</b> CPU to put your name in the hall of fame. No undo against the Strongest.',
       'The piece sound is based on the stone sounds from <a href="https://github.com/SabakiHQ/Sabaki" target="_blank" rel="noopener">Sabaki</a> (MIT License, © Yichuan Shen).'
     ] : [
-      '盤は<b>クラインの壺</b>。その<b>表と裏の両面</b>を使います。どちらの面も「管のまわり5列 × 壺に沿って6行」、あわせて60マスです。',
-      '<b>白は表、黒はちょうどその真裏</b>に、鏡写しで並びます。並びはポーン5つの後ろにルーク・ナイト・ビショップ・クイーン・キング。',
-      '両軍とも<b>同じ向き</b>に進みます。前に4行進むと赤い線を越え、壺の首をくぐって反対の面へ。そこはちょうど相手の一段目の後ろです。列も管をぐるっと回ってつながっています。',
-      '<b>ポーンは成りません</b>。2マス進めるのは、そのポーンの最初の一手だけ。キャスリングとアンパッサンはありません。',
+      '盤は<b>クラインの壺</b>。管のまわりに8列、壺に沿って10行、全部で80マスです。端がなく、<b>表と裏の区別もありません</b>。駒は面に埋まっていて、どちらから見ても同じに見えます。',
+      '列は管をぐるっと回って普通につながっています。でも壺に沿って一周し、赤い<b>継ぎ目</b>を越えると、盤が<b>左右逆さま</b>になって続きます（aの列はhの列へ、bはgへ…）。遠くまで動く駒はまっすぐ進み続けますが、継ぎ目で横向きの向きが入れ替わります。',
+      'たとえばルークが列を上っていくと、継ぎ目の先では鏡写しの列を進みます（aとhは20マスで1本の列）。ビショップは継ぎ目でマスの色が変わり、どのマスにも行けます。',
+      '白と黒は<b>同じ向き</b>に並びます。白は1・2行目、黒は6・7行目。白のポーンの前には黒の一段目。黒のポーンは継ぎ目を越えて白の一段目へ向かいますが、そこでは白の並びが鏡写し（キングとクイーンが逆）に見えます。',
+      '<b>ポーンは成りません</b>。壺をずっと前へ進み続けます。2マス進めるのは、そのポーンの最初の一手だけ。アンパッサンはありません。<b>キャスリング</b>は普通どおり（キングとルークが一度も動いていない・あいだに駒がない・チェックされているマスを通らない）。',
       'チェックメイトで勝ち。ステイルメイト・同じ局面3回・50手ルール・駒が足りないときは引き分け。白が先手です。',
-      'ちょっと数学：クラインの壺の表と裏を合わせると<b>トーラス</b>になります（向き付け二重被覆）。つまりこれは、壺の形をした5×12のドーナツの上のチェスでもあります。',
       '<b>最強</b>に勝つと名前を残せます。最強戦は待ったなしです。',
       '駒の音は <a href="https://github.com/SabakiHQ/Sabaki" target="_blank" rel="noopener">Sabaki</a> の碁石の音（MIT License, © Yichuan Shen）をもとにしています。'
     ]
@@ -2002,7 +2041,15 @@ const Sound = (() => {
       if (sample('stone', t, S.rate, S.gain, S.lowpass)) return;
       tone(t, 150, 85, 'sine', 0.7, 0.13); click(t, 2600, 2.2, 0.55, 0.045);
     },
-    capture(delay = 0) { if (!ready()) return; const t = at(delay); if (!sample('capture', t, S.rate * 0.95, S.gain * 0.7, S.lowpass)) click(t, 1500, 2, 0.3, 0.08); },
+    capture(delay = 0) {
+      if (!ready()) return; const t = at(delay);
+      if (S.capture === 'piece') {
+        // shogi: no clatter of stones — a harder snap of the moving piece, then the taken piece set down on the stand
+        if (sample('stone', t, S.rate * 1.06, S.gain * 0.75, S.lowpass)) { sample('stone', t + 0.2, S.rate * 0.9, S.gain * 0.32, 2200); return; }
+        tone(t, 180, 95, 'sine', 0.6, 0.11); click(t, 3000, 2.4, 0.5, 0.04); return;
+      }
+      if (!sample('capture', t, S.rate * 0.95, S.gain * 0.7, S.lowpass)) click(t, 1500, 2, 0.3, 0.08);
+    },
     check(delay = 0) { if (!ready()) return; const t = at(delay); tone(t, 880, 880, 'triangle', 0.18, 0.16); tone(t + 0.12, 1174.7, 1174.7, 'triangle', 0.18, 0.26); },
     select() { if (!ready()) return; click(at(0), 2400, 4, 0.1, 0.02); },
     win() { if (!ready()) return; const t = at(0); [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => bell(t + i * 0.12, f, 0.34, 1.2)); bell(t + 0.5, 1318.5, 0.2, 1.6); },
@@ -2082,16 +2129,17 @@ function initView(canvas) {
   const rimTarget = new THREE.Object3D(); scene.add(rimTarget); rim.target = rimTarget;
 
   const root = new THREE.Group(); scene.add(root);
-  const spinG = new THREE.Group(); root.add(spinG);          // the user's ‹ › turning
+  const spinG = new THREE.Group(); root.add(spinG);          // the ‹ › turning
   const bottle = new THREE.Group(); spinG.add(bottle);
 
   /* ---------- the Klein bottle ----------
-     The classic "bottle" immersion (the neck dives through the side and opens into the bottom from inside),
-     with the thin neck fattened so pieces fit. Each cross-section is an ellipse:
-       P(u, v) = c(u) + A(u) cos v · e1(u) + B(u) sin v · ẑ,   0 ≤ u ≤ π, and P(π, v) = P(0, π − v).
-     The board is played on BOTH faces: going once along the bottle you come back on the other face (that is the
-     orientation double cover, which is a torus — so the rules are those of a torus, W × H with H = 2 laps). */
-  const KB = GAME.klein, SC = KB.scale, MINR = KB.minR, FAT = KB.fat || 1;
+     The classic "bottle" (the neck dives through the side and opens into the bottom from inside), with the thin
+     neck fattened so pieces fit. Cross-sections are ellipses:
+       P(u, v) = c(u) + A(u) cos v · e1(u) + B(u) sin v · ẑ,   0 ≤ u ≤ π,  and  P(π, v) = P(0, π − v).
+     Board coordinates: x (0..W) round the tube, y (0..H) along the bottle; v = π/2 + 2π x / W. Going once along,
+     the tube comes back mirrored — exactly the board's rule (x, y + H) = (W − x, y). The surface has ONE side:
+     a piece sits in the glass and looks the same from both sides. */
+  const KB = GAME.klein, SC = KB.scale, MINR = KB.minR, FAT = KB.fat;
   const cos = Math.cos, sin = Math.sin, PI = Math.PI;
   function raw(u, v) {
     const cu = cos(u), su = sin(u), cv = cos(v);
@@ -2099,130 +2147,109 @@ function initView(canvas) {
       -(1 / 15) * su * (3 * cv - 3 * cu ** 2 * cv - 48 * cu ** 4 * cv + 48 * cu ** 6 * cv - 60 * su + 5 * cu * cv * su - 5 * cu ** 3 * cv * su - 80 * cu ** 5 * cv * su + 80 * cu ** 7 * cv * su)];
   }
   const smax = (a, m, k = 0.06) => (a + m + Math.sqrt((a - m) ** 2 + k * k)) / 2;
-  // per-u data: centre, the in-plane axis e1 and the two radii — tabulated, then interpolated
-  const NU = 720, TAB = new Float32Array((NU + 1) * 6);
-  for (let i = 0; i <= NU; i++) {
-    const u = PI * i / NU, p0 = raw(u, 0), p1 = raw(u, PI);
+  const NT = 720, TAB = new Float32Array((NT + 1) * 6);
+  for (let i = 0; i <= NT; i++) {
+    const u = PI * i / NT, p0 = raw(u, 0), p1 = raw(u, PI);
     const cx = (p0[0] + p1[0]) / 2, cy = (p0[1] + p1[1]) / 2, X1 = (p0[0] - p1[0]) / 2, Y1 = (p0[1] - p1[1]) / 2;
     const a = Math.hypot(X1, Y1), b = (2 / 15) * (3 + 5 * cos(u) * sin(u));
     TAB.set([cx, cy, X1 / a, Y1 / a, smax(a * FAT, MINR), smax(b * FAT, MINR)], i * 6);
   }
   const _t = new Float32Array(6);
-  function at(u) {   // interpolated row of TAB for 0 ≤ u ≤ π
-    const f = Math.min(Math.max(u / PI, 0), 1) * NU, i = Math.min(NU - 1, Math.floor(f)), w = f - i;
+  function at(u) {
+    const f = Math.min(Math.max(u / PI, 0), 1) * NT, i = Math.min(NT - 1, Math.floor(f)), w = f - i;
     for (let j = 0; j < 6; j++) _t[j] = TAB[i * 6 + j] * (1 - w) + TAB[(i + 1) * 6 + j] * w;
     return _t;
   }
-  const CEN = new THREE.Vector3();
   function P(u, v, out) {
     const t = at(u), cv = cos(v);
     return out.set((t[0] + t[4] * cv * t[2]) * SC, (t[1] + t[4] * cv * t[3]) * SC, t[5] * sin(v) * SC);
   }
   // arc length of the centre curve, so that every row is equally long
-  const SL = new Float32Array(NU + 1);
-  for (let i = 1; i <= NU; i++) { const a = at(PI * (i - 1) / NU), ax = a[0], ay = a[1], b = at(PI * i / NU); SL[i] = SL[i - 1] + Math.hypot(b[0] - ax, b[1] - ay) * SC; }
-  const LAP = SL[NU];
-  function uOfS(s) {   // inverse of the arc length, 0 ≤ s ≤ LAP
-    let lo = 0, hi = NU;
+  const SL = new Float32Array(NT + 1);
+  for (let i = 1; i <= NT; i++) { const a = at(PI * (i - 1) / NT), ax = a[0], ay = a[1], b = at(PI * i / NT); SL[i] = SL[i - 1] + Math.hypot(b[0] - ax, b[1] - ay); }
+  const LEN = SL[NT];
+  function uOfFrac(f) {   // f in [0, 1] of the way along → u
+    const s = f * LEN; let lo = 0, hi = NT;
     while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (SL[mid] <= s) lo = mid; else hi = mid; }
     const w = (s - SL[lo]) / Math.max(1e-9, SL[hi] - SL[lo]);
-    return PI * (lo + Math.min(1, Math.max(0, w))) / NU;
+    return PI * (lo + Math.min(1, Math.max(0, w))) / NT;
   }
-  const sOfU = u => { const f = Math.min(Math.max(u / PI, 0), 1) * NU, i = Math.min(NU - 1, Math.floor(f)); return SL[i] + (SL[i + 1] - SL[i]) * (f - i); };
-  // centre the bottle
-  { const bb = new THREE.Box3(), q = new THREE.Vector3(); for (let i = 0; i <= 60; i++) for (let j = 0; j < 24; j++) bb.expandByPoint(P(PI * i / 60, 2 * PI * j / 24, q)); bb.getCenter(CEN); bottle.position.copy(CEN).multiplyScalar(-1); }
+  { const bb = new THREE.Box3(), q = new THREE.Vector3(); for (let i = 0; i <= 60; i++) for (let j = 0; j < 24; j++) bb.expandByPoint(P(PI * i / 60, 2 * PI * j / 24, q)); const c = new THREE.Vector3(); bb.getCenter(c); bottle.position.copy(c).multiplyScalar(-1); }
 
-  /* board point → bottle: rows run along the bottle (two laps = both faces), files round the tube */
-  const ROWS = H / 2;                                   // rows per lap (one face)
-  let S0 = KB.s0 * LAP / ROWS, VOFF = KB.vOff;
-  const vOfX = x => PI / 2 + 2 * PI * x / W + VOFF;
-  const _q = new THREE.Vector3(), _r = new THREE.Vector3(), _n = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
-  function locate(x, y) {   // → { u, v, face }
-    let sg = (S0 + y * LAP / ROWS) % (2 * LAP); if (sg < 0) sg += 2 * LAP;
-    if (sg < LAP) return { u: uOfS(sg), v: vOfX(x), face: 1 };
-    return { u: uOfS(sg - LAP), v: PI - vOfX(x), face: -1 };
+  // where the board sits along the bottle; ▲▼ slide it (turning the tube is not a symmetry: it would undo the
+  // mirror at the seam)
+  // home: the row the player in front cares about most sits on the wide body of the bottle
+  // (KB.flipY: the board's y runs the other way along the bottle, so that the first player's forward points along it)
+  let viewSide = 1;
+  const YD = KB.flipY ? -1 : 1;
+  const homeOff = () => KB.sHome * H - YD * GAME.homeRow(viewSide);
+  let sOff = homeOff(), slideTarget = sOff;
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
+  function surf(x, y, out) {   // a board point (x, y), any real numbers, on the glass
+    let S = YD * y + sOff; const lap = Math.floor(S / H); S -= lap * H;
+    const xx = (lap & 1) ? -x : x;
+    return P(uOfFrac(S / H), PI / 2 + 2 * PI * xx / W, out);
   }
-  function normalAt(u, v, face, out) {   // the face's outward direction: face · (Pv × Pu)
-    const e = 1e-3;
-    P(u, v + e, _a); P(u, v - e, _b); _a.sub(_b);
-    P(Math.min(PI, u + e), v, _q); P(Math.max(0, u - e), v, _r); _q.sub(_r);
-    return out.crossVectors(_a, _q).normalize().multiplyScalar(face);
+  // local frame: ex round the tube, ey along the bottle, n = the glass's normal there (which side is "up" does
+  // not matter: the surface is one-sided)
+  const F = { p: new THREE.Vector3(), ex: new THREE.Vector3(), ey: new THREE.Vector3(), n: new THREE.Vector3(), size: 1 };
+  function frame(x, y) {
+    const e = 0.02;
+    surf(x, y, F.p);
+    surf(x + e, y, _a); surf(x - e, y, _b); F.ex.subVectors(_a, _b).multiplyScalar(1 / (2 * e));
+    surf(x, y + e, _a); surf(x, y - e, _b); F.ey.subVectors(_a, _b).multiplyScalar(1 / (2 * e));
+    F.n.crossVectors(F.ex, F.ey).normalize();
+    F.size = Math.min(F.ex.length(), F.ey.length());
+    return F;
   }
-  function surf(x, y, lift, out) {
-    const { u, v, face } = locate(x, y);
-    P(u, v, out);
-    if (lift) { normalAt(u, v, face, _n); out.addScaledVector(_n, lift); }
-    return out;
+  const _m = new THREE.Matrix4(), _X = new THREE.Vector3(), _Y = new THREE.Vector3();
+  // the object's +y points the owner's way along the bottle, +z along the normal
+  function placeAt(obj, x, y, fwd = 1, lift = 0) {
+    frame(x, y);
+    _Y.copy(F.ey).normalize().multiplyScalar(fwd); _X.crossVectors(_Y, F.n);
+    _m.makeBasis(_X, _Y, F.n); obj.quaternion.setFromRotationMatrix(_m);
+    obj.position.copy(F.p).addScaledVector(F.n, lift);
+    return F.size;
   }
 
-  /* the glass: one shape, two faces — the outside face shows rows 0..ROWS−1, the inside face the other lap */
-  const SA = 120, SB = 260;
+  /* the glass: see-through, printed with the board; the mesh is laid out in board coordinates (uv = x/W, y/H) */
+  const SA = 160, SB = 300;
   const geo = new THREE.BufferGeometry();
-  { const n = (SA + 1) * (SB + 1), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), idx = [];
-    for (let b = 0; b <= SB; b++) for (let a = 0; a <= SA; a++) {
-      const p = b * (SA + 1) + a, u = PI * b / SB, v = 2 * PI * a / SA;
-      P(u, v, _q); pos.set([_q.x, _q.y, _q.z], p * 3);
-      normalAt(Math.min(PI - 2e-3, Math.max(2e-3, u)), v, 1, _n); nor.set([_n.x, _n.y, _n.z], p * 3);
-    }
+  const posArr = new Float32Array((SA + 1) * (SB + 1) * 3);
+  { const uv = new Float32Array((SA + 1) * (SB + 1) * 2), idx = [];
+    for (let b = 0; b <= SB; b++) for (let a = 0; a <= SA; a++) { const p = b * (SA + 1) + a; uv[p * 2] = a / SA; uv[p * 2 + 1] = b / SB; }
     for (let b = 0; b < SB; b++) for (let a = 0; a < SA; a++) { const p = b * (SA + 1) + a; idx.push(p, p + 1, p + SA + 2, p, p + SA + 2, p + SA + 1); }
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setIndex(idx);
-    geo.computeBoundingSphere();
+    geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx); }
+  function buildSurface() {
+    for (let b = 0; b <= SB; b++) for (let a = 0; a <= SA; a++) { surf(W * a / SA, H * b / SB, _c); posArr.set([_c.x, _c.y, _c.z], (b * (SA + 1) + a) * 3); }
+    geo.attributes.position.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere();
   }
-  const geoB = geo.clone();
-  function setUVs() {   // board coordinates of every vertex, for each face (continuous; the texture repeats)
-    const n = (SA + 1) * (SB + 1), uvA = new Float32Array(n * 2), uvB = new Float32Array(n * 2);
-    for (let b = 0; b <= SB; b++) for (let a = 0; a <= SA; a++) {
-      const p = b * (SA + 1) + a, u = PI * b / SB, v = 2 * PI * a / SA, s = sOfU(u);
-      const xA = (v - PI / 2 - VOFF) / (2 * PI) * W, yA = (s - S0) / LAP * ROWS;
-      const xB = (PI - v - PI / 2 - VOFF) / (2 * PI) * W, yB = (s + LAP - S0) / LAP * ROWS;
-      uvA[p * 2] = xA / W; uvA[p * 2 + 1] = yA / H; uvB[p * 2] = xB / W; uvB[p * 2 + 1] = yB / H;
-    }
-    geo.setAttribute('uv', new THREE.BufferAttribute(uvA, 2)); geoB.setAttribute('uv', new THREE.BufferAttribute(uvB, 2));
-  }
-  setUVs();
   let boardTex = null;
-  const glassA = new THREE.MeshStandardMaterial({ transparent: true, opacity: KB.opacity[0], roughness: 0.35, metalness: 0, envMapIntensity: 0.9, depthWrite: false, side: THREE.FrontSide });
-  const glassB = new THREE.MeshStandardMaterial({ transparent: true, opacity: KB.opacity[1], roughness: 0.35, metalness: 0, envMapIntensity: 0.9, depthWrite: false, side: THREE.BackSide });
-  const meshB = new THREE.Mesh(geoB, glassB); meshB.renderOrder = 1; meshB.userData.face = -1; bottle.add(meshB);
-  const meshA = new THREE.Mesh(geo, glassA); meshA.renderOrder = 2; meshA.userData.face = 1; bottle.add(meshA);
+  const glassBack = new THREE.MeshStandardMaterial({ transparent: true, opacity: KB.opacity[1], roughness: 0.4, metalness: 0, envMapIntensity: 0.7, depthWrite: false, side: THREE.BackSide });
+  const glassFront = new THREE.MeshStandardMaterial({ transparent: true, opacity: KB.opacity[0], roughness: 0.4, metalness: 0, envMapIntensity: 0.7, depthWrite: false, side: THREE.FrontSide });
+  const meshB = new THREE.Mesh(geo, glassBack); meshB.renderOrder = 1; meshB.userData.glass = true; bottle.add(meshB);
+  const meshA = new THREE.Mesh(geo, glassFront); meshA.renderOrder = 2; meshA.userData.glass = true; bottle.add(meshA);
   function setTexture(T) {
     if (boardTex) boardTex.dispose();
     boardTex = new THREE.CanvasTexture(GAME.boardCanvas(T));
     boardTex.colorSpace = THREE.SRGBColorSpace; boardTex.wrapS = boardTex.wrapT = THREE.RepeatWrapping;
     boardTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    glassA.map = boardTex; glassB.map = boardTex; glassA.needsUpdate = glassB.needsUpdate = true;
+    glassBack.map = boardTex; glassFront.map = boardTex; glassBack.needsUpdate = glassFront.needsUpdate = true;
   }
 
-  /* local frame at a board point: x = right, y = the owner's forward, z = out of the face */
-  const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _f = new THREE.Vector3(), _rt = new THREE.Vector3(), _nn = new THREE.Vector3();
-  function frameAt(x, y, fwd, obj, lift = 0) {
-    surf(x, y, 0, _p);
-    surf(x, y, 0.05, _nn); _nn.sub(_p).normalize();
-    surf(x, y + 0.01 * fwd, 0, _q); _f.subVectors(_q, _p);
-    _f.addScaledVector(_nn, -_f.dot(_nn)).normalize();
-    _rt.crossVectors(_f, _nn);
-    _m.makeBasis(_rt, _f, _nn); obj.quaternion.setFromRotationMatrix(_m);
-    obj.position.copy(_p).addScaledVector(_nn, lift);
-  }
-  // how big a cell is here (pieces shrink in the narrow neck)
-  function cellSize(x, y) {
-    surf(x, y, 0, _p); surf(x + 0.02, y, 0, _q); const wx = _q.distanceTo(_p) / 0.02;
-    surf(x, y + 0.02, 0, _q); const wy = _q.distanceTo(_p) / 0.02;
-    return Math.min(wx, wy);
-  }
-
+  /* pieces: flat tokens sitting in the glass, printed on both faces */
   const mats = GAME.materials(THREE);
   class Piece {
     constructor(k, code) {
       this.k = k; this.code = code;
       this.obj = GAME.makePiece(THREE, code, mats);
-      this.obj.traverse(o => { if (o.isMesh) o.userData.k = k; });
+      this.obj.traverse(o => { if (o.isMesh) { o.userData.k = k; o.renderOrder = 3; } });
       bottle.add(this.obj);
       this.at(xOf(k) + 0.5, yOf(k) + 0.5);
     }
     at(x, y, lift = 0) {
-      frameAt(x, y, GAME.forward(sideOf(this.code)), this.obj, lift);
-      this.obj.scale.setScalar(Math.min(KB.pieceMax, cellSize(x, y) * KB.pieceFit) * (this.fade == null ? 1 : this.fade));
+      const sz = placeAt(this.obj, x, y, GAME.forward(sideOf(this.code)), lift);
+      this.obj.scale.setScalar(Math.min(KB.pieceMax, sz * KB.pieceFit) * (this.fade == null ? 1 : this.fade));
     }
     setK(k) { this.k = k; this.obj.traverse(o => { if (o.isMesh) o.userData.k = k; }); }
     dispose() { this.obj.removeFromParent(); this.obj.traverse(o => { if (o.isMesh && o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); }); }
@@ -2230,26 +2257,26 @@ function initView(canvas) {
   let pieces = new Array(NN).fill(null);
   function placeAll() { for (const p of pieces) if (p) p.at(xOf(p.k) + 0.5, yOf(p.k) + 0.5); }
 
-  /* markers on the glass */
-  function patchGeo(k, ins, lift) {
-    const x0 = xOf(k), y0 = yOf(k), nu = 8, nv = 10, pos = [], idx = [];
-    for (let b = 0; b <= nv; b++) for (let a = 0; a <= nu; a++) { surf(x0 + 0.5 + (a / nu - 0.5) * ins, y0 + 0.5 + (b / nv - 0.5) * ins, lift, _p); pos.push(_p.x, _p.y, _p.z); }
+  /* markers on the glass (in the surface itself, seen from both sides) */
+  function patchGeo(k, ins) {
+    const x0 = xOf(k), y0 = yOf(k), nu = 8, nv = 8, pos = [], idx = [];
+    for (let b = 0; b <= nv; b++) for (let a = 0; a <= nu; a++) { surf(x0 + 0.5 + (a / nu - 0.5) * ins, y0 + 0.5 + (b / nv - 0.5) * ins, _c); pos.push(_c.x, _c.y, _c.z); }
     for (let b = 0; b < nv; b++) for (let a = 0; a < nu; a++) { const p = b * (nu + 1) + a; idx.push(p, p + 1, p + nu + 2, p, p + nu + 2, p + nu + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
   }
   const ACC = GAME.accentHex;
-  const patchMat = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
-  const patches = { sel: patchMat(ACC, 0.55), hover: patchMat(ACC, 0.28), lastf: patchMat(GAME.lastHex, 0.32), lastt: patchMat(GAME.lastHex, 0.45), chk: patchMat(0xe5484d, 0.6) };
+  const patchMat = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  const patches = { sel: patchMat(ACC, 0.55), hover: patchMat(ACC, 0.28), lastf: patchMat(GAME.lastHex, 0.34), lastt: patchMat(GAME.lastHex, 0.5), chk: patchMat(0xe5484d, 0.62) };
   const patchMesh = {};
   for (const name of Object.keys(patches)) { const m = new THREE.Mesh(new THREE.BufferGeometry(), patches[name]); m.visible = false; m.renderOrder = 3; bottle.add(m); patchMesh[name] = { mesh: m, k: -1 }; }
   function setPatch(name, k) {
     const pm = patchMesh[name]; pm.k = k;
     if (k < 0) { pm.mesh.visible = false; return; }
-    pm.mesh.geometry.dispose(); pm.mesh.geometry = patchGeo(k, name === 'hover' ? 0.94 : 0.98, 0.012);
+    pm.mesh.geometry.dispose(); pm.mesh.geometry = patchGeo(k, name === 'hover' ? 0.94 : 0.98);
     pm.mesh.visible = true;
   }
-  const dotGeo = new THREE.CircleGeometry(0.11, 28), ringGeo = new THREE.RingGeometry(0.3, 0.4, 40);
-  const dotMat = new THREE.MeshBasicMaterial({ color: ACC, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  const dotGeo = new THREE.CircleGeometry(0.12, 28), ringGeo = new THREE.RingGeometry(0.43, 0.5, 44);
+  const dotMat = new THREE.MeshBasicMaterial({ color: ACC, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const dots = [];
   let destList = [], destSet = new Set();
   function setDests(list) {
@@ -2259,9 +2286,8 @@ function initView(canvas) {
       let o = dots[i];
       if (!o) { o = new THREE.Object3D(); const m = new THREE.Mesh(dotGeo, dotMat); m.renderOrder = 4; o.add(m); bottle.add(o); dots[i] = o; }
       o.children[0].geometry = d.cap ? ringGeo : dotGeo;
-      const x = xOf(d.k) + 0.5, y = yOf(d.k) + 0.5;
-      frameAt(x, y, 1, o, d.cap ? GAME.capLift : 0.02);
-      o.scale.setScalar(Math.min(1.2, cellSize(x, y) * 0.9));
+      const sz = placeAt(o, xOf(d.k) + 0.5, yOf(d.k) + 0.5);
+      o.scale.setScalar(Math.min(KB.pieceMax / KB.pieceFit, sz));
       o.visible = true;
     });
   }
@@ -2282,14 +2308,26 @@ function initView(canvas) {
   const easeOut = t => 1 - Math.pow(1 - t, 3);
   function cancel(list, kind) { for (let a = list.length - 1; a >= 0; a--) if (list[a].kind === kind) list.splice(a, 1); }
 
-  /* camera: fit, turning the bottle (‹ ›) and tilting (∧ ∨) */
-  let lastAspect = 0, spinTarget = 0;
-  function defaultDistance() {
-    const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), th = tv * camera.aspect;
-    return Math.max(GAME.view.halfW / th, GAME.view.halfH / tv);
+  /* sliding the board along the bottle (▲▼) and turning the bottle (‹ ›) */
+  function applySlide() { buildSurface(); placeAll(); replaceMarkers(); }
+  function slideTo(target, dur = 460 * SP) {
+    slideTarget = target; cancel(viewTweens, 'slide');
+    const from = sOff;
+    tween(viewTweens, { kind: 'slide', dur, update: t => { sOff = from + (target - from) * ease(t); applySlide(); } });
   }
+  const SPIN_HOME = KB.spinHome;
+  let spinTarget = SPIN_HOME; spinG.rotation.y = SPIN_HOME;
+  function spinTo(target, dur = 460 * SP) {
+    spinTarget = target; cancel(viewTweens, 'spin');
+    const from = spinG.rotation.y;
+    tween(viewTweens, { kind: 'spin', dur, update: t => { spinG.rotation.y = from + (target - from) * ease(t); } });
+  }
+
+  /* camera fit */
   const ELEV = GAME.view.elev;
-  function homePos(d) { return new THREE.Vector3(0, Math.sin(ELEV), Math.cos(ELEV)).multiplyScalar(d); }
+  let lastAspect = 0;
+  function defaultDistance() { const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), th = tv * camera.aspect; return Math.max(GAME.view.halfW / th, GAME.view.halfH / tv); }
+  const homePos = d => new THREE.Vector3(0, Math.sin(ELEV), Math.cos(ELEV)).multiplyScalar(d);
   function resize() {
     if (dead) return;
     const w = Math.max(1, stage.clientWidth), h = Math.max(1, stage.clientHeight);
@@ -2303,32 +2341,20 @@ function initView(canvas) {
   }
   new ResizeObserver(resize).observe(stage);
   resize();
-  function camTo(toP, dur) {
-    const fromP = camera.position.clone();
+  function resetView() {
+    const fromP = camera.position.clone(), d = defaultDistance(), toP = homePos(d);
     cancel(viewTweens, 'cam');
-    tween(viewTweens, { kind: 'cam', dur, update: t => { const e = ease(t), p = fromP.clone().lerp(toP, e); p.setLength(fromP.length() + (toP.length() - fromP.length()) * e); camera.position.copy(p); } });
+    tween(viewTweens, { kind: 'cam', dur: 620 * SP, update: t => { const e = ease(t), p = fromP.clone().lerp(toP, e); p.setLength(fromP.length() + (d - fromP.length()) * e); camera.position.copy(p); } });
+    spinTo(Math.round((spinTarget - SPIN_HOME) / (2 * PI)) * 2 * PI + SPIN_HOME, 620 * SP);
+    const h0 = homeOff(); slideTo(h0 + Math.round((slideTarget - h0) / (2 * H)) * 2 * H, 620 * SP);
   }
-  function spinTo(target, dur = 460 * SP) {
-    spinTarget = target; cancel(viewTweens, 'spin');
-    const from = spinG.rotation.y;
-    tween(viewTweens, { kind: 'spin', dur, update: t => { spinG.rotation.y = from + (target - from) * ease(t); } });
-  }
-  function tilt(dir) {
-    const p = camera.position.clone(), r = p.length(), el = Math.asin(THREE.MathUtils.clamp(p.y / r, -1, 1));
-    const ne = THREE.MathUtils.clamp(el + dir * 0.25, -1.2, 1.45), hz = Math.hypot(p.x, p.z) || 1e-6;
-    camTo(new THREE.Vector3(p.x / hz * Math.cos(ne) * r, Math.sin(ne) * r, p.z / hz * Math.cos(ne) * r), 420 * SP);
-  }
-  function resetView() { camTo(homePos(defaultDistance()), 620 * SP); spinTo(Math.round(spinTarget / (2 * PI)) * 2 * PI + (KB.spinHome || 0), 620 * SP); }
-  spinG.rotation.y = spinTarget = KB.spinHome || 0;
 
   /* picking: through the glass, prefer a square the selected piece can go to, then a piece, then the nearest glass */
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  const mod = (a, n) => ((a % n) + n) % n;
   function kOfHit(h) {
     if (h.object.userData.k != null) return h.object.userData.k;
-    if (h.object.userData.face == null || !h.uv) return -1;
-    const x = Math.floor(mod(h.uv.x * W, W)), y = Math.floor(mod(h.uv.y * H, H));
-    return y * W + x;
+    if (!h.object.userData.glass || !h.uv) return -1;
+    return Math.min(H - 1, Math.max(0, Math.floor(h.uv.y * H))) * W + Math.min(W - 1, Math.max(0, Math.floor(h.uv.x * W)));
   }
   function pick(ev) {
     const rect = canvas.getBoundingClientRect();
@@ -2337,8 +2363,10 @@ function initView(canvas) {
     const targets = [meshA, meshB]; for (const p of pieces) if (p) targets.push(p.obj);
     const hits = ray.intersectObjects(targets, true);
     if (!hits.length) return -1;
-    for (const h of hits) { const k = kOfHit(h); if (k >= 0 && destSet.has(k)) return k; }
-    for (const h of hits) if (h.object.userData.k != null) return h.object.userData.k;
+    // only the first layer the eye meets counts (the glass, or a piece in it), plus whatever lies right there
+    const near = hits.filter(h => h.distance < hits[0].distance + 0.12);
+    for (const h of near) { const k = kOfHit(h); if (k >= 0 && destSet.has(k)) return k; }
+    for (const h of near) if (h.object.userData.k != null) return h.object.userData.k;
     return kOfHit(hits[0]);
   }
   let down = null;
@@ -2358,30 +2386,31 @@ function initView(canvas) {
   });
   canvas.addEventListener('pointerleave', () => { hoverK = -1; if (api.onHover) api.onHover(-1); });
 
-  function frame(now) {
+  function frameLoop(now) {
     if (dead) return;
-    requestAnimationFrame(frame);
+    requestAnimationFrame(frameLoop);
     runTweens(viewTweens, now);
     runTweens(tweens, now);
     dotMat.opacity = 0.7 + 0.22 * Math.sin(now / 240);
     controls.update();
     renderer.render(scene, camera);
   }
-  requestAnimationFrame(frame);
+  buildSurface();
+  requestAnimationFrame(frameLoop);
 
-  /* a move glides along the glass — across the seam it slips round to the other face */
+  /* a move glides along the glass in a straight line of the board's plane — across the seam it comes back mirrored */
   function animateMove(a) {
     const p = pieces[a.from];
     let end = 0;
     if (a.captureAt >= 0 && pieces[a.captureAt] && a.captureAt !== a.from) {
       const c = pieces[a.captureAt]; pieces[a.captureAt] = null;
       const x = xOf(c.k) + 0.5, y = yOf(c.k) + 0.5;
-      tween(tweens, { delay: a.dur * 0.55, dur: 360 * SP, update: t => { c.fade = 1 - 0.75 * t; c.at(x, y, -0.25 * easeOut(t)); }, done: () => c.dispose() });
+      tween(tweens, { delay: a.dur * 0.55, dur: 360 * SP, update: t => { c.fade = 1 - 0.85 * easeOut(t); c.at(x, y); }, done: () => c.dispose() });
       end = Math.max(end, a.dur * 0.55 + 360 * SP);
     }
     if (p) {
       pieces[a.from] = null; pieces[a.to] = p; p.setK(a.to);
-      const x0 = xOf(a.from) + 0.5, y0 = yOf(a.from) + 0.5, [vx, vy] = a.vector, hop = a.hop || 0.05;
+      const x0 = xOf(a.from) + 0.5, y0 = yOf(a.from) + 0.5, [vx, vy] = a.vector, hop = a.hop || 0;
       tween(tweens, { dur: a.dur, update: t => { const e = ease(t); p.at(x0 + vx * e, y0 + vy * e, hop * Math.sin(PI * t)); }, done: () => p.at(xOf(a.to) + 0.5, yOf(a.to) + 0.5) });
       end = Math.max(end, a.dur);
     }
@@ -2395,12 +2424,16 @@ function initView(canvas) {
   function dropPiece(k, code, dur) {
     if (pieces[k]) pieces[k].dispose();
     const p = pieces[k] = new Piece(k, code), x = xOf(k) + 0.5, y = yOf(k) + 0.5;
-    tween(tweens, { dur, update: t => p.at(x, y, 0.8 * (1 - easeOut(t))), done: () => p.at(x, y) });
+    tween(tweens, { dur, update: t => { p.fade = 0.4 + 0.6 * easeOut(t); p.at(x, y, 0.5 * (1 - easeOut(t))); }, done: () => { p.fade = null; p.at(x, y); } });
     return dur;
   }
 
   Object.assign(api, {
-    setVariant(t, side) { tweens.length = 0; setTexture(t); placeAll(); replaceMarkers(); },
+    setVariant(t, side) {
+      tweens.length = 0; setTexture(t);
+      if (side && side !== viewSide) { viewSide = side; cancel(viewTweens, 'slide'); sOff = slideTarget = homeOff(); buildSurface(); }
+      placeAll(); replaceMarkers();
+    },
     sync(boardArr) {
       for (let k = 0; k < NN; k++) {
         const code = boardArr[k], p = pieces[k];
@@ -2414,17 +2447,16 @@ function initView(canvas) {
     setHover(k) { setPatch('hover', k); },
     pickAt(x, y) { return pick({ clientX: x, clientY: y }); },
     screenOf(k) {   // for tests: where a cell's centre is on screen, and whether it is the first glass the eye meets there
-      const p = new THREE.Vector3(); surf(xOf(k) + 0.5, yOf(k) + 0.5, 0, p); bottle.localToWorld(p);
+      const p = new THREE.Vector3(); surf(xOf(k) + 0.5, yOf(k) + 0.5, p); bottle.localToWorld(p);
       const dir = p.clone().sub(camera.position), dist = dir.length(); dir.normalize();
       ray.set(camera.position, dir); const h = ray.intersectObjects([meshA, meshB], false)[0];
-      // the first glass met there, and the face of this cell (the other face shows the cell on the far side)
-      const facing = !!h && Math.abs(h.distance - dist) < 0.02 && h.object.userData.face === locate(xOf(k) + 0.5, yOf(k) + 0.5).face;
+      const facing = !!h && Math.abs(h.distance - dist) < 0.02;
       p.project(camera); const rect = canvas.getBoundingClientRect();
       return { x: rect.left + (p.x + 1) / 2 * rect.width, y: rect.top + (1 - p.y) / 2 * rect.height, facing };
     },
     clearAnims() { tweens.length = 0; },
     roll(dir) { spinTo(spinTarget - dir * PI / 4); },
-    spin(dir) { tilt(-dir); },
+    spin(dir) { slideTo(slideTarget - dir); },
     resetView
   });
   api.isLost = () => renderer.getContext().isContextLost();
@@ -2734,7 +2766,7 @@ function moveVector(pos, info) {
   for (const [dx, dy, slide] of GAME.vectors(code)) {
     let k = info.from, n = 0;
     for (;;) {
-      k = GAME.step(E0, k, dx, dy, c); n++;
+      n++; k = GAME.stepN ? GAME.stepN(E0, info.from, dx, dy, n, c) : GAME.step(E0, k, dx, dy, c);
       if (k < 0 || n > NN) break;
       if (k === info.to) { if (!best || n < best[2]) best = [dx * n, dy * n, n]; break; }
       if (!slide || pos.board[k]) break;
@@ -2765,7 +2797,7 @@ function playMove(m, fromCPU = false) {
     end = V.animateMove(anim);
   }
   Sound.place(dur * 0.85);
-  if (info.captured) Sound.capture(dur * 0.85 + 60);
+  if (info.captured) Sound.capture(dur * 0.85 + (GAME.sound.capture === 'piece' ? 0 : 60));
   if (info.check && GAME.announceCheck !== false) { Sound.check(dur + 80); }
   refresh();
   const T0 = cur;
