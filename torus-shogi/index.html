@@ -1751,7 +1751,7 @@ const GAME = (() => {
     torus: { R: 2.7, r: 1.65 }, view: { elev: 0.95, uHome: -Math.PI / 3, vHome: 1.75, halfW: 4.9, halfH: 4.6 },
     light: { sky: 0xfff3e0, ground: 0x2b1d10 }, surface: { roughness: 0.66, env: 0.35 },
     accentHex: 0xf2a541, lastHex: 0xf2a541, capLift: 0.2,
-    sound: { rate: 1.12, gain: 1.7, lowpass: 0 },
+    sound: { rate: 1.12, gain: 1.7, lowpass: 0, capture: 'piece' },
     sideName: c => c === 1 ? L('先手', 'Sente') : L('後手', 'Gote'),
     pvpRole: c => c === 1 ? L('▲ 先に指す', '▲ moves first') : L('△ 後から指す', '△ moves second'),
     colorLabel: c => c === 1 ? L('先手（▲）', 'Sente (first)') : L('後手（△）', 'Gote (second)'),
@@ -1985,7 +1985,15 @@ const Sound = (() => {
       if (sample('stone', t, S.rate, S.gain, S.lowpass)) return;
       tone(t, 150, 85, 'sine', 0.7, 0.13); click(t, 2600, 2.2, 0.55, 0.045);
     },
-    capture(delay = 0) { if (!ready()) return; const t = at(delay); if (!sample('capture', t, S.rate * 0.95, S.gain * 0.7, S.lowpass)) click(t, 1500, 2, 0.3, 0.08); },
+    capture(delay = 0) {
+      if (!ready()) return; const t = at(delay);
+      if (S.capture === 'piece') {
+        // shogi: no clatter of stones — a harder snap of the moving piece, then the taken piece set down on the stand
+        if (sample('stone', t, S.rate * 1.06, S.gain * 0.75, S.lowpass)) { sample('stone', t + 0.2, S.rate * 0.9, S.gain * 0.32, 2200); return; }
+        tone(t, 180, 95, 'sine', 0.6, 0.11); click(t, 3000, 2.4, 0.5, 0.04); return;
+      }
+      if (!sample('capture', t, S.rate * 0.95, S.gain * 0.7, S.lowpass)) click(t, 1500, 2, 0.3, 0.08);
+    },
     check(delay = 0) { if (!ready()) return; const t = at(delay); tone(t, 880, 880, 'triangle', 0.18, 0.16); tone(t + 0.12, 1174.7, 1174.7, 'triangle', 0.18, 0.26); },
     select() { if (!ready()) return; click(at(0), 2400, 4, 0.1, 0.02); },
     win() { if (!ready()) return; const t = at(0); [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => bell(t + i * 0.12, f, 0.34, 1.2)); bell(t + 0.5, 1318.5, 0.2, 1.6); },
@@ -2710,7 +2718,7 @@ function playMove(m, fromCPU = false) {
     end = V.animateMove(anim);
   }
   Sound.place(dur * 0.85);
-  if (info.captured) Sound.capture(dur * 0.85 + 60);
+  if (info.captured) Sound.capture(dur * 0.85 + (GAME.sound.capture === 'piece' ? 0 : 60));
   if (info.check) { Sound.check(dur + 80); }
   refresh();
   const T0 = cur;

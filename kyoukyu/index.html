@@ -19,7 +19,7 @@
   --f-koma:"Noto Serif JP","Hiragino Mincho ProN","Yu Mincho",serif;
 }
 :root{
-  --bg:#0f1216; --stage-1:#1d2530; --stage-2:#0a0d11; --panel:#151a20;
+  --bg:#0f1216; --stage-1:#f4f7fa; --stage-2:#c3ced9; --panel:#151a20; --stage-ink:#1b2330; --stage-muted:#4a5868; --stage-brand:#12935a;
   --ink:#efe8dc; --muted:#a79a88; --line:#332b21;
   --accent:#4fb3ff; --accent-soft:#15304a; --on-accent:#03121f; --gold:#efc05c; --brand-ink:#9fe3bd;
   --check:#e5484d; --grid:#6b4a22; --sq-a:#c9d6e3; --sq-b:#c9d6e3; --last:rgb(242 193 78 / .42); --seam:#e5484d;
@@ -49,7 +49,10 @@ button,input{font:inherit;color:inherit}
 #gl:active{cursor:grabbing}
 .brand{position:absolute;left:22px;top:18px;pointer-events:none;display:grid;gap:4px}
 .brand h1{margin:0;font-family:var(--f-display);font-weight:400;font-size:clamp(26px,3.1vw,40px);line-height:1.05;letter-spacing:.02em;text-wrap:balance}
-.brand h1 span{color:var(--brand-ink)}
+.brand h1 span{color:var(--stage-brand,var(--brand-ink))}
+/* a light stage (共球) brings its own ink for the title and hints over it */
+.brand h1{color:var(--stage-ink,var(--ink))}
+.brand p,.gesture{color:var(--stage-muted,var(--muted))}
 .brand p{margin:0;font-family:var(--f-mono);font-size:12px;color:var(--muted);letter-spacing:.02em}
 .brand p span{white-space:nowrap}
 
@@ -769,8 +772,8 @@ const GAME = ((DIM) => {
     engineName: `((T) => createKyouen(${DIM}))`, engineSource: createKyouen.toString(), create: () => createKyouen(DIM),
     variants: [{ key: 'std', T: 0, name: () => FLAT ? L('共円 11×11', 'Kyōen 11×11') : L('共球 5×5×5', 'Kyōkyū 5×5×5'), tag: null }],
     W, H, D, KING: 99, placement: true, CALL: E0.CALL, NEED, ponder: false,
-    view: FLAT ? { elev: 1.32, halfW: 7.0, halfH: 7.3, spacing: 1, stoneHex: 0x23272e, lineHex: 0x6b4a22, callHex: 0x3ee08f }
-      : { elev: 0.45, halfW: 4.7, halfH: 4.9, spacing: 1.25, stoneHex: 0x2b3038, lineHex: 0x9fb3c8, callHex: 0x3ee08f },
+    view: FLAT ? { elev: Math.PI / 2 - 1e-4, halfW: 7.4, halfH: 7.6, spacing: 1, stoneHex: 0x23272e, lineHex: 0x6b4a22, callHex: 0x3ee08f }
+      : { elev: 0.45, halfW: 4.7, halfH: 4.9, spacing: 1.25, stoneHex: 0x1f242b, lineHex: 0x50627a, callHex: 0x10a85a },
     light: { sky: 0xf6efe4, ground: 0x2a2219 },
     accentHex: 0x4fb3ff, lastHex: 0xf2c14e, capLift: 0,
     sound: { rate: 1.0, gain: 1.4, lowpass: 0 },
@@ -1061,6 +1064,7 @@ function initView(canvas) {
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 160); scene.add(camera);
   const controls = new OrbitControls(camera, canvas);
   Object.assign(controls, { enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: 4, maxDistance: 40, rotateSpeed: 0.75, zoomSpeed: 0.8 });
+  if (D === 1) controls.enabled = false;   // 共円: the board lies still, seen from straight above
   scene.add(new THREE.HemisphereLight(GAME.light.sky, GAME.light.ground, 1.0));
   const key = new THREE.DirectionalLight(0xffffff, 2.0); key.position.set(4, 9, 6); camera.add(key);
   const keyTarget = new THREE.Object3D(); scene.add(keyTarget); key.target = keyTarget;
@@ -2084,6 +2088,7 @@ netEl.addEventListener('keydown', e => {
 
 if ($('callBtn')) $('callBtn').addEventListener('click', toggleCall);
 if (GAME.placement) { const hr = $('lblHint').closest('.row'); if (hr) hr.hidden = true; }
+if (D === 1) document.querySelectorAll('.viewpad, .gesture').forEach(el => { el.hidden = true; el.style.display = 'none'; });   // 共円: nothing to turn
 $('rollL').addEventListener('click', () => V.roll(-1));
 $('rollR').addEventListener('click', () => V.roll(1));
 $('spinU').addEventListener('click', () => V.spin(-1));
@@ -2093,8 +2098,8 @@ document.addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
   const k = e.key.toLowerCase();
-  if (k === 'a') V.roll(-1); else if (k === 'd') V.roll(1);
-  else if (k === 'w') V.spin(-1); else if (k === 's') V.spin(1);
+  if (D !== 1 && k === 'a') V.roll(-1); else if (D !== 1 && k === 'd') V.roll(1);
+  else if (D !== 1 && k === 'w') V.spin(-1); else if (D !== 1 && k === 's') V.spin(1);
   else if (k === 'escape') { if (!$('promo').hidden) closePromo(); else if (UI.sel) { clearSel(); refresh(); } }
 });
 $('undo').addEventListener('click', undo);

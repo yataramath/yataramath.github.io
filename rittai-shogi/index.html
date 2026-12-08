@@ -1773,7 +1773,7 @@ const GAME = (() => {
     view: { elev: 0.42, halfW: 4.6, halfH: 6.3, gap: 2.0, pieceScale: 0.95 },
     light: { sky: 0xfff3e0, ground: 0x2b1d10 },
     accentHex: 0xf2a541, lastHex: 0xf2a541, capLift: 0.17,
-    sound: { rate: 1.12, gain: 1.7, lowpass: 0 },
+    sound: { rate: 1.12, gain: 1.7, lowpass: 0, capture: 'piece' },
     sideName: c => c === 1 ? L('先手', 'Sente') : L('後手', 'Gote'),
     pvpRole: c => c === 1 ? L('▲ 先に指す', '▲ moves first') : L('△ 後から指す', '△ moves second'),
     colorLabel: c => c === 1 ? L('先手（▲）', 'Sente (first)') : L('後手（△）', 'Gote (second)'),
@@ -1992,7 +1992,15 @@ const Sound = (() => {
       if (sample('stone', t, S.rate, S.gain, S.lowpass)) return;
       tone(t, 150, 85, 'sine', 0.7, 0.13); click(t, 2600, 2.2, 0.55, 0.045);
     },
-    capture(delay = 0) { if (!ready()) return; const t = at(delay); if (!sample('capture', t, S.rate * 0.95, S.gain * 0.7, S.lowpass)) click(t, 1500, 2, 0.3, 0.08); },
+    capture(delay = 0) {
+      if (!ready()) return; const t = at(delay);
+      if (S.capture === 'piece') {
+        // shogi: no clatter of stones — a harder snap of the moving piece, then the taken piece set down on the stand
+        if (sample('stone', t, S.rate * 1.06, S.gain * 0.75, S.lowpass)) { sample('stone', t + 0.2, S.rate * 0.9, S.gain * 0.32, 2200); return; }
+        tone(t, 180, 95, 'sine', 0.6, 0.11); click(t, 3000, 2.4, 0.5, 0.04); return;
+      }
+      if (!sample('capture', t, S.rate * 0.95, S.gain * 0.7, S.lowpass)) click(t, 1500, 2, 0.3, 0.08);
+    },
     check(delay = 0) { if (!ready()) return; const t = at(delay); tone(t, 880, 880, 'triangle', 0.18, 0.16); tone(t + 0.12, 1174.7, 1174.7, 'triangle', 0.18, 0.26); },
     select() { if (!ready()) return; click(at(0), 2400, 4, 0.1, 0.02); },
     win() { if (!ready()) return; const t = at(0); [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => bell(t + i * 0.12, f, 0.34, 1.2)); bell(t + 0.5, 1318.5, 0.2, 1.6); },
@@ -2429,10 +2437,18 @@ const netEl = $('net'), cells = new Array(NN), cellPc = new Array(NN).fill(null)
 const netSlots = [];   // { el, layer, c, r, k }
 const layerEls = [];
 (function buildNet() {
+  if (D !== 5) {   // the heading counts the layers
+    const h = $('netTitle'), nums = ['', '1', '2', '3', '4', '5', '6'], en = ['', 'one', 'two', 'three', 'four', 'five', 'six'];
+    h.dataset.ja = `${nums[D] || D}枚の盤`; h.dataset.en = `The ${en[D] || D} layers`; h.textContent = L(h.dataset.ja, h.dataset.en);
+    netEl.setAttribute('data-ja-aria-label', `${D}枚の盤。矢印キーで移動、PageUp/PageDownで段を移動、Enterで選ぶ`);
+    netEl.dataset.enAttr = `aria-label:The ${en[D] || D} layers. Arrow keys move, PageUp/PageDown change layer, Enter selects`;
+    netEl.setAttribute('aria-label', L(netEl.getAttribute('data-ja-aria-label'), `The ${en[D] || D} layers. Arrow keys move, PageUp/PageDown change layer, Enter selects`));
+  }
   for (let z = 0; z < D; z++) {
     const box = document.createElement('div'); box.className = 'layer';
     const name = document.createElement('div'); name.className = 'layer-name';
     const grid = document.createElement('div'); grid.className = 'net'; grid.setAttribute('role', 'grid');
+    if (W !== 5 || H !== 5) Object.assign(grid.style, { gridTemplateColumns: `repeat(${W},1fr)`, gridTemplateRows: `repeat(${H},1fr)`, aspectRatio: `${W} / ${H}` });
     box.append(name, grid); netEl.append(box); layerEls.push({ box, name, grid });
     for (let r = 0; r < H; r++) for (let c = 0; c < W; c++) {
       const el = document.createElement('button'); el.type = 'button'; el.className = 'cell'; el.tabIndex = -1; el.setAttribute('role', 'gridcell');
@@ -2664,7 +2680,7 @@ function playMove(m, fromCPU = false) {
     end = V.animateMove(anim);
   }
   Sound.place(dur * 0.85);
-  if (info.captured) Sound.capture(dur * 0.85 + 60);
+  if (info.captured) Sound.capture(dur * 0.85 + (GAME.sound.capture === 'piece' ? 0 : 60));
   if (info.check && GAME.announceCheck !== false) { Sound.check(dur + 80); }
   refresh();
   const T0 = cur;
@@ -3042,6 +3058,8 @@ function renderHall() {
     const v = VKEY[T], l = remote ? (remote.champions && remote.champions[v]) || [] : Rec.champs[v];
     for (const c of l) all.push({ ...c, T });
   }
+  // winners under a game's earlier rules stay in the list, marked
+  for (const old of GAME.legacyHall || []) for (const c of (remote && remote.champions && remote.champions[old.key]) || []) all.push({ ...c, T: -1, old });
   all.sort((a, b) => (b.t || 0) - (a.t || 0));
   $('hallSub').textContent = GAME.hallSub();
   const stats = [];
@@ -3059,7 +3077,7 @@ function renderHall() {
     const side = L(`${cname(c.side === SECOND ? SECOND : FIRST)}で勝利`, `won as ${cname(c.side === SECOND ? SECOND : FIRST)}`);
     const rate = c.games ? L(`その人の対最強：${recText(c.games, c.wins)}`, `Their record vs. the Strongest: ${recText(c.games, c.wins)}`) : '';
     const me = remote ? (Rec.tag && c.tag === Rec.tag) : c.device === Rec.device;
-    const tag = VARS[c.T].tag ? `<span class="vt">${VARS[c.T].tag()}</span>` : '';
+    const tag = c.old ? `<span class="vt">${esc(c.old.tag())}</span>` : VARS[c.T].tag ? `<span class="vt">${VARS[c.T].tag()}</span>` : '';
     return `<li class="champ${me ? ' me' : ''}"><span class="rank">#${all.length - i}</span>
       <span class="nm">${esc(c.name)}${tag}</span>
       <span class="meta">${L(`${fmtDate(c.t)} ・ ${side} ・ ${c.b}手`, `${fmtDate(c.t)} · ${side} · ${plural(c.b, 'move', 'moves')}`)}</span>
