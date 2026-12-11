@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>試し読み｜ゲーデルの不完全性定理</title>
+<meta name="description" content="中学校の数学だけを前提に、「この文は証明できない」という文を数学の中に作り、不完全性定理を最後まで証明する。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Shippori+Mincho+B1:wght@600;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+/* VOICE  everyday learning: a calm, bookish reading companion for a paid study sheet
+   IDEA   the second volume of the same printed study series as the Galois page: same paper, same type, same boxes
+   PICTURE the rulebook board at the top: plain arithmetic closes, arithmetic with multiplication keeps opening holes
+   COLOUR shared series palette: paper grey-blue, ink navy, one blue accent, red for holes and contradictions, green for what is settled
+   TYPE   Shippori Mincho B1 for headings, Zen Kaku Gothic New for text, IBM Plex Mono for small labels
+   LAYOUT one reading column with a sticky chapter index on wide screens; everything stacks to one column on a phone */
+:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--hl:#FBE9D2}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--hl:#3B2B16}}
+:root[data-theme="dark"]{--hl:#3B2B16}
+:root[data-theme="light"]{--hl:#FBE9D2}
+html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 12px)}
+body{margin:0;padding:0;overflow-x:clip}
+img{max-width:100%}
+/* Base system shared with the Galois volume of this series. */
+:root{
+  --paper:#F3F5F8; --sheet:#FFFFFF; --ink:#161B2D; --ink-soft:#4A526B; --ink-faint:#8A93AA;
+  --rule:#DCE1EA; --rule-strong:#B9C0CF;
+  --accent:#2C3FA6; --accent-wash:#E6EAF8; --alert:#BF3A2B; --alert-wash:#FBEAE7; --ok:#1C7A55; --ok-wash:#E3F3EB;
+  --r1:#2A62CF; --r2:#0E8A68; --r3:#C9761A; --r4:#B13A7E; --r5:#7552C4; --on-dot:#FFFFFF;
+  --font-display:"Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;
+  --font-body:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;
+  --step:1.5rem;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --paper:#0F121B; --sheet:#171B27; --ink:#E5E8F1; --ink-soft:#A6AEC5; --ink-faint:#6D7690;
+    --rule:#283043; --rule-strong:#3C465E;
+    --accent:#93A4FF; --accent-wash:#1D2448; --alert:#FF8170; --alert-wash:#3A1F1C; --ok:#5ED0A0; --ok-wash:#143327;
+    --r1:#7FA5FF; --r2:#4FD3AB; --r3:#F2AA5C; --r4:#EC84C4; --r5:#AE97FF; --on-dot:#0F121B;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0F121B; --sheet:#171B27; --ink:#E5E8F1; --ink-soft:#A6AEC5; --ink-faint:#6D7690;
+  --rule:#283043; --rule-strong:#3C465E;
+  --accent:#93A4FF; --accent-wash:#1D2448; --alert:#FF8170; --alert-wash:#3A1F1C; --ok:#5ED0A0; --ok-wash:#143327;
+  --r1:#7FA5FF; --r2:#4FD3AB; --r3:#F2AA5C; --r4:#EC84C4; --r5:#AE97FF; --on-dot:#0F121B;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{background:var(--paper);color:var(--ink);font-family:var(--font-body);font-size:1.0625rem;line-height:1.9;font-feature-settings:"palt" 0;-webkit-font-smoothing:antialiased}
+.page{padding-inline:20px;padding-block:0 5rem}
+.layout{max-width:72rem;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr)}
+@media (min-width:1120px){.layout{grid-template-columns:13.5rem minmax(0,46rem);gap:4rem;justify-content:center}}
+main{min-width:0}
+a{color:var(--accent);text-underline-offset:.2em}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:3px}
+
+/* progress */
+.progress{position:fixed;left:0;right:0;top:0;height:calc(3px + env(safe-area-inset-top,0px));padding-top:env(safe-area-inset-top,0px);z-index:20;pointer-events:none}
+.progress span{display:block;height:3px;background:var(--accent);transform-origin:left;transform:scaleX(0)}
+
+/* side toc */
+.toc-side{display:none}
+@media (min-width:1120px){.toc-side{display:block;position:sticky;top:calc(env(safe-area-inset-top,0px) + 2rem);align-self:start;max-height:calc(100vh - 4rem);overflow:auto;padding-top:3.2rem}}
+.toc-title{font:600 .72rem var(--font-mono);letter-spacing:.14em;color:var(--ink-faint);margin:0 0 .75rem}
+.toc ol{list-style:none;margin:0;padding:0;display:grid;gap:.1rem}
+.toc a{display:grid;grid-template-columns:3.1rem 1fr;gap:.25rem;padding:.32rem .5rem;border-radius:4px;text-decoration:none;color:var(--ink-soft);font-size:.86rem;line-height:1.5}
+.toc a span{font:500 .72rem var(--font-mono);color:var(--ink-faint);padding-top:.15rem}
+.toc a:hover{background:var(--accent-wash);color:var(--ink)}
+.toc a.is-active{color:var(--accent);background:var(--accent-wash)}
+.toc a.is-active span{color:var(--accent)}
+.toc-mobile{margin:2rem 0 0;border:1px solid var(--rule-strong);background:var(--sheet);padding:.2rem 1rem}
+.toc-mobile summary{cursor:pointer;font-weight:700;padding:.6rem 0}
+.toc-mobile .toc{padding-bottom:.8rem}
+@media (min-width:1120px){.toc-mobile{display:none}}
+
+/* hero */
+.hero{padding-top:3.5rem}
+.eyebrow{font:600 .76rem var(--font-mono);letter-spacing:.16em;color:var(--accent);margin:0 0 1rem}
+h1{font-family:var(--font-display);font-weight:800;font-size:clamp(2.1rem,6.4vw,3.4rem);line-height:1.28;letter-spacing:.01em;margin:0 0 1.4rem;text-wrap:balance}
+.lead{font-size:1.12rem;color:var(--ink-soft);margin:0 0 2.2rem}
+.hero-cap{font-size:.88rem;color:var(--ink-soft);margin:.9rem 0 0}
+.prereq{margin-top:2.2rem;font-size:.92rem;color:var(--ink-soft);display:grid;grid-template-columns:auto minmax(0,1fr);gap:.4rem 1rem}
+.prereq dt{font:600 .74rem var(--font-mono);letter-spacing:.1em;color:var(--ink-faint);padding-top:.25rem}
+.prereq dd{margin:0}
+
+/* chapters */
+.chapter{padding-top:4.5rem}
+.ch-head{border-top:2px solid var(--ink);padding-top:1.1rem;margin-bottom:1.6rem}
+.ch-no{font:600 .8rem var(--font-mono);letter-spacing:.16em;color:var(--accent);margin:0 0 .35rem}
+h2{font-family:var(--font-display);font-weight:800;font-size:clamp(1.6rem,4.6vw,2.15rem);line-height:1.4;margin:0;text-wrap:balance}
+.ch-lede{color:var(--ink-soft);margin:.8rem 0 0}
+h3{font-family:var(--font-display);font-weight:700;font-size:1.32rem;line-height:1.5;margin:3rem 0 .8rem;text-wrap:balance}
+h3 .sn{font:600 .82rem var(--font-mono);color:var(--accent);letter-spacing:.04em;display:inline-block;margin-right:.7rem}
+h4{font-size:1.02rem;margin:2rem 0 .4rem}
+p{margin:0 0 1.1rem}
+main ul,main ol.plain{padding-left:1.3rem;margin:0 0 1.2rem}
+main li{margin:.2rem 0}
+strong{font-weight:700}
+.em{background:linear-gradient(transparent 62%,var(--accent-wash) 62%);font-weight:700}
+.muted{color:var(--ink-soft)}
+.small{font-size:.9rem}
+.mono{font-family:var(--font-mono);font-size:.94em}
+
+/* boxes */
+.box{position:relative;border:1px solid var(--rule-strong);background:var(--sheet);padding:1.45rem 1.25rem .5rem;margin:2.2rem 0}
+.box-label{position:absolute;top:-.78em;left:.9rem;background:var(--paper);padding:0 .5rem;font:600 .76rem/1.5 var(--font-mono);letter-spacing:.1em;color:var(--accent)}
+.box.def{border-color:var(--accent)}
+.box.thm{border:2px solid var(--ink)}
+.box.thm .box-label{color:var(--ink)}
+.box.key{background:var(--accent-wash);border-color:var(--accent-wash)}
+.box.key .box-label{color:var(--accent)}
+.box.key p{font-weight:500}
+.box.note{border-style:dashed;background:transparent}
+.box.note .box-label{color:var(--ink-soft)}
+.box.warn{border-color:var(--alert)}
+.box.warn .box-label{color:var(--alert)}
+.box.ex{background:transparent}
+.box.ex .box-label{color:var(--ok)}
+.box-title{font-weight:700;margin:0 0 .5rem}
+.box ol,.box ul{padding-left:1.25rem}
+
+/* figures */
+.fig{margin:2.2rem 0;padding:0}
+.fig-body{background:var(--sheet);border:1px solid var(--rule);padding:1.2rem 1rem;overflow-x:auto}
+.fig-body.bare{background:transparent;border:0;padding:0}
+figcaption{font-size:.86rem;color:var(--ink-soft);margin-top:.7rem;line-height:1.7}
+.fig-no{font:600 .76rem var(--font-mono);color:var(--ink);letter-spacing:.06em;margin-right:.6rem}
+.fig svg{display:block;margin:0 auto;height:auto;max-width:100%}
+svg text{font-family:var(--font-body);fill:var(--ink)}
+.dotlabel{font:600 10px var(--font-mono);fill:var(--on-dot)}
+.svg-note{font-size:11px;fill:var(--ink-soft)}
+.svg-tiny{font-size:9.5px;fill:var(--ink-soft)}
+.svg-tick{font:10px var(--font-mono);fill:var(--ink-soft)}
+.svg-result{font:600 10.5px var(--font-mono);fill:var(--ink)}
+.svg-lab{font:500 12px var(--font-mono);fill:var(--ink)}
+.svg-sub{font-size:9.5px;fill:var(--ink-soft)}
+
+
+
+
+/* tables */
+.tbl-wrap{overflow-x:auto;margin:1.6rem 0}
+.fig .tbl-wrap{margin:0}
+table.t{border-collapse:collapse;width:100%;font-size:.94rem;line-height:1.6;font-variant-numeric:tabular-nums}
+table.t th,table.t td{border-bottom:1px solid var(--rule);padding:.55rem .6rem;text-align:left;vertical-align:middle}
+table.t thead th{font-size:.8rem;font-weight:700;color:var(--ink-soft);border-bottom:1.5px solid var(--ink)}
+table.t td.c,table.t th.c{text-align:center}
+table.t tr.hl td{background:var(--accent-wash)}
+.yes{color:var(--ok);font-weight:700}
+.no{color:var(--alert);font-weight:700}
+
+/* exercises */
+details.q{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);margin:1.6rem 0;padding:.2rem 0}
+details.q+details.q{margin-top:-1.6rem;border-top:0}
+details.q summary{cursor:pointer;list-style:none;padding:.65rem 0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.8rem;align-items:baseline}
+details.q summary::-webkit-details-marker{display:none}
+.q-no{font:600 .74rem var(--font-mono);color:var(--ok);letter-spacing:.06em;white-space:nowrap}
+.q-open{font-size:.75rem;color:var(--ink-faint);white-space:nowrap}
+details.q[open] .q-open{visibility:hidden}
+.ans{padding:.2rem 0 .8rem;font-size:.95rem}
+details.more{margin:1.3rem 0 1.7rem;border:1px solid var(--rule);background:var(--sheet);padding:0 1rem}
+details.more>summary{cursor:pointer;list-style:none;padding:.7rem 0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.75rem;align-items:baseline;font-weight:700;font-size:.95rem;line-height:1.6}
+details.more>summary::-webkit-details-marker{display:none}
+.more-tag{font:700 .7rem var(--font-mono);color:var(--accent);letter-spacing:.06em;white-space:nowrap;border:1px solid currentColor;padding:.05rem .35rem;border-radius:3px}
+.more-open{font-size:.75rem;font-weight:400;color:var(--ink-faint);white-space:nowrap}
+.more-open::after{content:"開く ＋"}
+details.more[open]>summary .more-open::after{content:"閉じる －"}
+.more-body{border-top:1px dashed var(--rule);padding:.4rem 0 .9rem}
+.more-body>:first-child{margin-top:.6rem}
+.more-body .box{background:var(--paper)}
+pre.codeblock{margin:1rem 0;padding:.75rem .9rem;background:var(--paper);border:1px solid var(--rule);font:500 .88rem/1.7 var(--font-mono);overflow-x:auto;white-space:pre}
+details.calc{margin:1.2rem 0 1.8rem;border:1px solid var(--rule);background:var(--sheet);padding:0 1rem}
+details.calc summary{cursor:pointer;padding:.65rem 0;font-weight:700;font-size:.92rem;color:var(--ink-soft)}
+details.calc[open] summary{color:var(--ink)}
+
+/* lab */
+.lab{border:2px solid var(--ink);background:var(--sheet);padding:1.1rem 1.1rem 1rem;margin:2.2rem 0 1rem}
+.lab-top{display:flex;flex-wrap:wrap;gap:.8rem 1.2rem;align-items:center;justify-content:space-between;margin-bottom:1rem}
+.seg{display:inline-flex;border:1px solid var(--rule-strong)}
+.seg button{all:unset;cursor:pointer;padding:.45rem .9rem;font:600 .86rem var(--font-mono);color:var(--ink-soft)}
+.seg button+button{border-left:1px solid var(--rule-strong)}
+.seg button[aria-checked="true"]{background:var(--ink);color:var(--paper)}
+.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.lab-actions{display:flex;flex-wrap:wrap;gap:.5rem}
+.btn{all:unset;cursor:pointer;padding:.5rem 1rem;font-weight:700;font-size:.9rem;border:1.5px solid var(--accent);color:var(--accent);background:transparent;line-height:1.4}
+.btn.primary{background:var(--accent);color:var(--paper)}
+.btn:hover{filter:brightness(1.08)}
+.btn:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.btn[aria-disabled="true"]{opacity:.45;cursor:default}
+.lab-chain{list-style:none;margin:0 0 1rem;padding:0;display:flex;flex-wrap:wrap;gap:.35rem .2rem;align-items:center}
+.lab-chain li{display:flex;align-items:center}
+.lab-chain li+li::before{content:"→";color:var(--ink-faint);margin:0 .4rem}
+.chip{display:inline-grid;grid-template-columns:auto auto;gap:.4rem;align-items:baseline;border:1px solid var(--rule-strong);padding:.25rem .6rem;font-family:var(--font-mono);font-size:.82rem}
+.chip b{font-family:var(--font-display);font-size:1.15rem;font-weight:800}
+.chip.is-one{border-color:var(--ok);color:var(--ok)}
+.chip.is-stuck{border-color:var(--alert);color:var(--alert)}
+.lab-status{min-height:3.4em;font-size:.94rem;margin:0 0 .8rem}
+.lab-status.ok{color:var(--ok)}
+.lab-status.stuck{color:var(--alert)}
+.lab table.t{font-size:.88rem}
+.lab table.t td:last-child{font-family:var(--font-mono);font-size:.84rem;color:var(--ink-soft)}
+.bar{display:block;height:6px;background:var(--accent);min-width:2px}
+.bar.three{background:var(--alert)}
+
+/* proof map */
+.pmap{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.pmap li{display:grid;grid-template-columns:2.2rem minmax(0,1fr);gap:.8rem;padding:.75rem 0;border-top:1px solid var(--rule)}
+.pmap li:first-child{border-top:0}
+.pmap .pk{font:600 .78rem var(--font-mono);color:var(--accent);padding-top:.3rem}
+.pmap p{margin:0;font-size:.95rem}
+.pmap li.bad .pk,.pmap li.bad p strong{color:var(--alert)}
+
+/* timeline */
+.timeline{list-style:none;margin:1.4rem 0;padding:0;display:grid}
+.timeline li{display:grid;grid-template-columns:4.2rem minmax(0,1fr);gap:1rem;padding:.6rem 0;border-top:1px solid var(--rule)}
+.timeline .yr{font-family:var(--font-display);font-weight:800;font-size:1.15rem;font-variant-numeric:tabular-nums}
+.timeline p{margin:0;font-size:.95rem}
+
+/* glossary */
+.gloss{display:grid;grid-template-columns:minmax(0,1fr);gap:0;margin:1.2rem 0}
+.gloss div{display:grid;grid-template-columns:9.5rem minmax(0,1fr);gap:1rem;padding:.65rem 0;border-top:1px solid var(--rule)}
+.gloss dt{font-weight:700}
+.gloss dd{margin:0;font-size:.95rem}
+@media (max-width:560px){.gloss div{grid-template-columns:minmax(0,1fr);gap:.1rem}.conj-row{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.comm-row{grid-template-columns:repeat(3,minmax(0,1fr))}.perm-item.pent .perm{width:96px}}
+
+
+/* role line */
+.ch-role{margin:.9rem 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:.8rem;font-size:.92rem;line-height:1.75;color:var(--ink-soft)}
+.ch-role span{font:600 .72rem var(--font-mono);letter-spacing:.06em;color:var(--accent);padding-top:.3rem;white-space:nowrap}
+@media (max-width:520px){.ch-role{grid-template-columns:minmax(0,1fr);gap:.1rem}}
+
+/* toc groups */
+.toc li.grp{font:600 .68rem var(--font-mono);letter-spacing:.14em;color:var(--ink-faint);padding:.8rem .5rem .15rem}
+.toc li.grp:first-child{padding-top:0}
+
+/* route (0.5) */
+.route{list-style:none;margin:1.2rem 0 0;padding:0;display:grid}
+.route li{display:grid;grid-template-columns:3.6rem minmax(0,1fr);gap:1rem;padding:.8rem 0;border-top:1px solid var(--rule)}
+.route li:last-child{border-bottom:1px solid var(--rule)}
+.route-k{font-family:var(--font-display);font-weight:800;font-size:1.25rem;line-height:1.35}
+.route li.main .route-k{color:var(--accent)}
+.route-t{font:600 .78rem var(--font-mono);color:var(--ink-soft);margin:0 0 .15rem}
+.route p{margin:0;font-size:.95rem}
+
+/* here (現在地) */
+.here{margin:0 0 2.2rem;border:1px solid var(--rule-strong);background:var(--sheet);padding:1rem 1.1rem .95rem}
+.here-title{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;margin:0 0 .8rem;font:600 .74rem var(--font-mono);letter-spacing:.12em;color:var(--ink-faint)}
+.here-title a{font:500 .82rem var(--font-body);letter-spacing:0}
+.here-steps{list-style:none;margin:0 0 .95rem;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.here-steps li{position:relative;display:grid;justify-items:center;gap:.3rem;text-align:center;font-size:.8rem;line-height:1.35;color:var(--ink-faint)}
+.here-steps li::before{content:"";position:absolute;top:.72rem;left:-50%;right:50%;height:2px;background:var(--rule-strong)}
+.here-steps li:first-child::before{display:none}
+.here-steps li.done::before,.here-steps li.now::before{background:var(--ok)}
+.here-steps .dot{position:relative;width:1.5rem;height:1.5rem;border-radius:50%;display:grid;place-items:center;font:600 .74rem/1 var(--font-mono);border:2px solid var(--rule-strong);background:var(--sheet);color:var(--ink-faint)}
+.here-steps li.done{color:var(--ink-soft)}
+.here-steps li.done .dot{border-color:var(--ok);background:var(--ok);color:var(--sheet)}
+.here-steps li.now{color:var(--accent);font-weight:700}
+.here-steps li.now .dot{border-color:var(--accent);background:var(--accent);color:var(--sheet)}
+.here dl{margin:0;display:grid;gap:.5rem;border-top:1px solid var(--rule);padding-top:.8rem}
+.here-ext dl{border-top:0;padding-top:0}
+.here dl div{display:grid;grid-template-columns:8rem minmax(0,1fr);gap:.8rem}
+.here dt{font-weight:700;font-size:.86rem;padding-top:.08rem}
+.here dd{margin:0;font-size:.94rem;line-height:1.8}
+@media (max-width:520px){.here dl div{grid-template-columns:minmax(0,1fr);gap:.05rem}}
+
+/* got box */
+.box.got{border:1.5px solid var(--ok)}
+.box.got .box-label{color:var(--ok)}
+
+/* blueprint */
+.blueprint{display:grid}
+.bp{display:block;border:1px solid var(--rule-strong);background:var(--sheet);padding:.8rem 1rem;color:var(--ink);text-decoration:none}
+a.bp{border-color:var(--accent)}
+a.bp:hover{background:var(--accent-wash)}
+.bp-tag{display:block;font:600 .76rem var(--font-mono);letter-spacing:.04em;color:var(--accent);margin-bottom:.25rem}
+.bp p{margin:0;font-size:.95rem;line-height:1.75}
+.bp ul{margin:.35rem 0 0;padding-left:1.2rem;font-size:.9rem;color:var(--ink-soft)}
+.bp ul li{margin:.1rem 0}
+.bp.assume{border-style:dashed}
+.bp.assume .bp-tag{color:var(--ink-soft)}
+.bp.end{border:2px solid var(--alert)}
+.bp.end .bp-tag{color:var(--alert)}
+.bp-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+@media (max-width:560px){.bp-pair{grid-template-columns:minmax(0,1fr)}}
+.bp-arrow{text-align:center;color:var(--ink-faint);font-size:1.05rem;line-height:1;padding:.4rem 0}
+
+
+/* ---------- this volume ---------- */
+
+/* hero: rulebook board */
+.rb{border-top:2px solid var(--ink);border-bottom:1px solid var(--rule-strong);padding:1.2rem 0 1.1rem;display:grid;gap:1.1rem}
+.rb-row{display:grid;grid-template-columns:8.4rem minmax(0,1fr);align-items:start;gap:.3rem .8rem}
+.rb-k{font-family:var(--font-display);font-weight:700;font-size:1.02rem;line-height:1.5;padding-top:.35rem}
+.rb-chain{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:.45rem .1rem;font-family:var(--font-display);font-weight:700;font-size:clamp(1rem,3.2vw,1.28rem)}
+.rb-chain li{display:flex;align-items:center}
+.rb-chain li+li::before{content:"→";font-family:var(--font-body);font-weight:400;font-size:.8em;color:var(--ink-faint);margin:0 .4rem}
+.rb-chain .bk{border:1.5px solid var(--ink);background:var(--sheet);padding:.05rem .55rem;line-height:1.5}
+.rb-chain .bk sub{font-size:.62em}
+.rb-chain .done b{display:inline-block;border:2px solid var(--ok);color:var(--ok);border-radius:999px;padding:.05rem .7rem;line-height:1.5}
+.rb-chain .hole{color:var(--alert);border:1.5px dashed var(--alert);border-radius:999px;padding:.05rem .6rem;line-height:1.5}
+.rb-chain .hole sub{font-size:.62em}
+.rb-chain .dots{color:var(--alert)}
+.rb-note{grid-column:2;font-size:.82rem;line-height:1.6}
+.rb-note.good{color:var(--ok)}
+.rb-note.bad{color:var(--alert)}
+@media (max-width:560px){.rb-row{grid-template-columns:minmax(0,1fr)}.rb-note{grid-column:1}.rb-k{padding-top:0}}
+
+/* formulas */
+.f{font-family:"Times New Roman","Shippori Mincho B1",serif;font-size:1.08em;white-space:nowrap}
+.f i,.fx i{font-style:italic}
+.f sup,.fx sup{font-size:.68em;line-height:0}
+.fx{display:block;text-align:center;font-family:"Times New Roman","Shippori Mincho B1",serif;font-size:1.2rem;line-height:1.9;margin:1rem 0 1.3rem;padding:.35rem 0;overflow-x:auto;white-space:nowrap}
+.fx.jp{font-family:var(--font-display);font-weight:700;font-size:1.16rem;white-space:normal}
+.fx.multi{white-space:normal;text-align:left;padding-left:2.2em;text-indent:-1.2em;line-height:1.85;font-size:1.12rem}
+.fx.multi.eq{text-indent:0;padding-left:0;text-align:center}
+.big-num{max-height:14rem;overflow:auto;font:500 .8rem/1.6 var(--font-mono);word-break:break-all;border-top:1px solid var(--rule);padding-top:.6rem;color:var(--ink-soft)}
+.fx.wrap{white-space:normal;word-break:break-all;text-align:left;font-size:.98rem;line-height:1.75;background:var(--sheet);border:1px solid var(--rule);padding:.8rem 1rem}
+.fx small{font-family:var(--font-body);font-size:.72em;color:var(--ink-soft);font-weight:400}
+.sym{display:inline-block;min-width:1.7em;text-align:center;border:1px solid var(--rule-strong);background:var(--sheet);padding:0 .3em;font-family:"Times New Roman",serif;font-size:1.02em;line-height:1.45}
+.qa{color:var(--accent)}
+.qb{background:var(--hl);box-shadow:0 0 0 2px var(--hl);border-radius:2px}
+.qn{color:var(--alert)}
+.bigs{font-family:var(--font-display);font-weight:700;font-size:1.12rem;line-height:2.15;background:var(--sheet);border:1px solid var(--rule);padding:.8rem 1rem;margin:1rem 0 1.3rem;overflow-wrap:anywhere}
+.bigs .lbl{display:block;font:600 .72rem var(--font-mono);letter-spacing:.08em;color:var(--ink-faint);line-height:1.6}
+.regress{font-family:var(--font-display);font-weight:700;font-size:1.02rem;line-height:2;margin:0;padding:0;list-style:none;overflow-x:auto}
+.regress li{white-space:nowrap}
+.regress li:nth-child(3){opacity:.75}
+.regress li:nth-child(4){opacity:.5}
+
+/* fork (ch1) */
+.fork{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.fork-col{border:1px solid var(--rule-strong);background:var(--sheet);padding:.9rem 1rem 1rem;display:grid;gap:.55rem;align-content:start}
+.fork-h{font:600 .74rem var(--font-mono);letter-spacing:.06em;color:var(--ink-faint);margin:0}
+.fork-s{font-family:var(--font-display);font-weight:700;font-size:1.08rem;line-height:1.6;margin:0 0 .2rem}
+.fork-b{border-left:3px solid var(--rule-strong);padding:.15rem 0 .15rem .75rem;font-size:.9rem;line-height:1.7;margin:0}
+.fork-b b{display:block;font-size:.84rem}
+.fork-b.bad{border-left-color:var(--alert)}
+.fork-b.bad em{color:var(--alert);font-style:normal;font-weight:700}
+.fork-b.good{border-left-color:var(--ok)}
+.fork-b.good em{color:var(--ok);font-style:normal;font-weight:700}
+.fork-end{margin:.2rem 0 0;padding-top:.55rem;border-top:1px solid var(--rule);font-weight:700;font-size:.93rem}
+@media (max-width:620px){.fork{grid-template-columns:minmax(0,1fr)}}
+
+/* proof tables */
+table.pf td.n{font:600 .78rem var(--font-mono);color:var(--ink-faint);width:2.4rem;white-space:nowrap}
+table.pf td.s{font-family:"Times New Roman","Shippori Mincho B1",serif;font-size:1.06rem;white-space:nowrap}
+table.pf td.r{font-size:.86rem;color:var(--ink-soft);min-width:11rem}
+table.pf td.d{font-size:.86rem;color:var(--ink-soft);white-space:nowrap}
+
+/* controls shared by the labs */
+.kbtn{all:unset;box-sizing:border-box;cursor:pointer;min-width:2.75rem;min-height:2.75rem;display:inline-grid;place-items:center;border:1px solid var(--rule-strong);background:var(--sheet);color:var(--ink);font:600 1rem var(--font-mono);padding:0 .6rem;text-align:center}
+.kbtn:hover{border-color:var(--accent)}
+.kbtn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.kbtn:active{background:var(--accent-wash)}
+.kbtn.word{font:700 .84rem var(--font-body)}
+.keys{display:flex;flex-wrap:wrap;gap:.4rem;margin:.6rem 0 0}
+.presets{display:flex;flex-wrap:wrap;gap:.4rem;margin:0 0 .9rem}
+.presets .kbtn{font:500 .84rem var(--font-body);min-height:2.5rem}
+.lab h4{margin:1.3rem 0 .5rem;font-size:.95rem}
+.lab-msg{font-size:.9rem;margin:.5rem 0 0;min-height:1.6em}
+.lab-msg.ng{color:var(--alert)}
+.lab-msg.ok{color:var(--ok)}
+input.in,textarea.in{font:500 1rem var(--font-mono);padding:.55rem .7rem;border:1.5px solid var(--rule-strong);border-radius:0;background:var(--paper);color:var(--ink);width:100%;min-height:2.75rem}
+input.in:focus,textarea.in:focus{outline:2px solid var(--accent);outline-offset:0;border-color:var(--accent)}
+input.in.jp{font:500 1rem var(--font-body)}
+.lab-cap{font-size:.84rem;color:var(--ink-soft);margin:.9rem 0 0}
+
+/* proof checker (ch2) */
+.ck{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:1.1rem}
+@media (max-width:660px){.ck{grid-template-columns:minmax(0,1fr)}}
+#ck-in{min-height:11.5rem;line-height:1.75;resize:vertical}
+ol.ck-out{list-style:none;margin:0;padding:0}
+.ck-out li{display:grid;grid-template-columns:1.8rem minmax(0,1fr);gap:.1rem .5rem;padding:.42rem 0;border-top:1px solid var(--rule)}
+.ck-out li:first-child{border-top:0}
+.ck-out .n{font:600 .74rem var(--font-mono);color:var(--ink-faint);padding-top:.2rem}
+.ck-out .s{font:600 1rem var(--font-mono);overflow-wrap:anywhere}
+.ck-out .v{grid-column:2;font-size:.84rem;line-height:1.55}
+.ck-out li.ok .v{color:var(--ok)}
+.ck-out li.ng .v{color:var(--alert)}
+.ck-sum{font-weight:700;font-size:.93rem;margin:.7rem 0 0;padding-top:.6rem;border-top:1.5px solid var(--ink)}
+.ck-sum.ok{color:var(--ok)}
+.ck-sum.ng{color:var(--alert)}
+
+/* godel number maker (ch3) */
+.gm-keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(3.3rem,1fr));gap:.4rem;margin:0 0 .8rem}
+.gm-keys .kbtn{display:grid;place-items:center;gap:0;line-height:1.15;padding:.3rem 0;font:700 1.12rem "Times New Roman",serif}
+.gm-keys .kbtn small{font:500 .66rem var(--font-mono);color:var(--ink-faint)}
+.gm-str{display:flex;flex-wrap:wrap;gap:.3rem;min-height:3.3rem;align-items:center;border:1px dashed var(--rule-strong);padding:.4rem .5rem;margin-bottom:.4rem}
+.gm-chip{display:grid;justify-items:center;border:1px solid var(--rule-strong);background:var(--paper);padding:.1rem .4rem;min-width:2.3rem;line-height:1.3}
+.gm-chip b{font:700 1.08rem "Times New Roman",serif}
+.gm-chip small{font:500 .64rem var(--font-mono);color:var(--ink-soft)}
+.gm-empty{color:var(--ink-faint);font-size:.88rem;padding-left:.3rem}
+dl.gm{margin:.6rem 0 0}
+.gm-row{display:grid;grid-template-columns:5.6rem minmax(0,1fr);gap:.6rem;padding:.5rem 0;border-top:1px solid var(--rule);font-size:.93rem}
+.gm-row dt{font-weight:700;font-size:.82rem;color:var(--ink-soft);padding-top:.15rem}
+.gm-row dd{margin:0;overflow-wrap:anywhere;min-width:0}
+.gm-num{font:600 1.04rem/1.6 var(--font-mono);word-break:break-all}
+.gm-dec{display:grid;grid-template-columns:minmax(0,1fr);gap:.5rem;margin:.3rem 0 0}
+@media (max-width:420px){.gm-row{grid-template-columns:minmax(0,1fr);gap:.1rem}}
+
+/* self-insert machine (ch4) */
+.si-out{font-family:var(--font-display);font-weight:700;font-size:1.06rem;line-height:2.15;border:1px solid var(--rule);background:var(--paper);padding:.7rem .9rem;margin:.7rem 0 .2rem;overflow-wrap:anywhere;min-height:3.2rem}
+.si-steps{font-size:.9rem;margin:.6rem 0 0;padding:0;list-style:none}
+.si-steps li{padding:.35rem 0;border-top:1px solid var(--rule)}
+
+/* diagonal table (ch8) */
+table.dg{border-collapse:separate;border-spacing:3px;margin:0 auto;font-size:.84rem}
+table.dg th{font-weight:600;color:var(--ink-soft);padding:.3rem .45rem;white-space:nowrap;text-align:center}
+table.dg th.rh{text-align:right}
+table.dg td{border:1px solid var(--rule);background:var(--sheet);padding:.45rem .55rem;text-align:center;white-space:nowrap;font-family:"Times New Roman",serif;font-size:.98rem}
+table.dg td.d{background:var(--accent-wash);border-color:var(--accent);font-weight:700}
+table.dg td.g{box-shadow:inset 0 0 0 2px var(--alert)}
+
+/* nested sets (ch9) */
+.venn{position:relative;border:1.5px solid var(--ink-soft);background:var(--sheet);padding:2.3rem .9rem .9rem}
+.venn-l{position:absolute;top:.55rem;left:.8rem;font-size:.8rem;font-weight:700;color:var(--ink-soft);line-height:1.4}
+.venn-in{display:grid;grid-template-columns:minmax(0,1fr) 9.5rem;gap:.8rem;align-items:center}
+.venn .tr{position:relative;border:2px solid var(--ok);background:var(--ok-wash);padding:2.3rem .9rem .9rem}
+.venn .tr>.venn-l{color:var(--ok)}
+.venn .pv{position:relative;border:2px solid var(--accent);background:var(--sheet);padding:2.3rem .9rem .8rem}
+.venn .pv>.venn-l{color:var(--accent)}
+.venn-ex{margin:0;font-size:.86rem;color:var(--ink-soft);line-height:1.7}
+.venn-g{display:grid;justify-items:center;text-align:center;gap:.1rem}
+.venn-g b{display:inline-grid;place-items:center;min-width:3rem;height:3rem;border-radius:50%;border:2px solid var(--ok);background:var(--sheet);font:700 1.25rem "Times New Roman",serif;padding:0 .4rem}
+.venn-g span{font-size:.78rem;line-height:1.5;color:var(--ink-soft)}
+.venn-g.bad b{border-color:var(--alert);color:var(--alert)}
+@media (max-width:560px){.venn-in{grid-template-columns:minmax(0,1fr)}}
+
+/* pincer + construction chain reuse the blueprint */
+.bp-arrow small{display:block;font-size:.76rem;color:var(--ink-soft);line-height:1.4}
+.bp .f{white-space:normal}
+.bp.key{background:var(--accent-wash);border-color:var(--accent)}
+
+/* goodstein (final chapter) */
+.gs-rep{font-family:"Times New Roman",serif;font-size:1.02rem;white-space:nowrap}
+.gs-rep sup{font-size:.72em}
+table.gs td{white-space:nowrap}
+table.gs td.gs-rep{white-space:normal;min-width:6.2rem;line-height:1.5}
+table.gs td.v{font:600 .88rem var(--font-mono);text-align:right;white-space:normal;word-break:normal;overflow-wrap:normal}
+table.gs td,table.gs th{padding-left:.3rem;padding-right:.3rem}
+table.gs td:first-child,table.gs td.c{font-size:.88rem}
+table.gs tr.gap td{padding-top:.1rem;padding-bottom:.1rem;color:var(--ink-soft)}
+table.gs tr.last td{background:var(--accent-wash)}
+.gs-wrap{max-height:22rem;overflow:auto;margin:.8rem 0 0;border-top:1px solid var(--rule)}
+
+.ladder{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
+.ladder li{display:grid;grid-template-columns:5.5rem minmax(0,1fr);gap:.8rem;align-items:center;border:1px solid var(--rule-strong);background:var(--sheet);padding:.6rem .8rem;margin-left:calc(var(--i) * 1.4rem)}
+.ladder b{font-family:var(--font-display);font-size:1.05rem}
+.ladder p{margin:0;font-size:.88rem;line-height:1.65}
+.ladder .x{color:var(--alert)}
+@media (max-width:520px){.ladder li{grid-template-columns:minmax(0,1fr);gap:.1rem;margin-left:calc(var(--i) * .6rem)}}
+
+h1{word-break:keep-all}
+main i{font-family:"Times New Roman","Shippori Mincho B1",serif;font-style:italic;padding-right:.08em}
+.here-steps .dot{z-index:1}
+.ladder li{grid-template-columns:minmax(0,9.5rem) minmax(0,1fr)}
+@media (max-width:520px){.ladder li{grid-template-columns:minmax(0,1fr)}}
+.nw{white-space:nowrap}
+/* questions planted in the intro */
+.qs{list-style:none;margin:1.4rem 0;padding:0;display:grid;gap:.6rem}
+.qs li{display:grid;grid-template-columns:2.4rem minmax(0,1fr);gap:.8rem;align-items:start;border:1px solid var(--rule-strong);background:var(--sheet);padding:.75rem .9rem}
+.qs b{font-family:var(--font-display);font-size:1.3rem;line-height:1.3;color:var(--accent)}
+.qs p{margin:0}
+.qs small{display:block;color:var(--ink-soft);font-size:.84rem;line-height:1.6;margin-top:.2rem}
+.qs li.done{border-color:var(--ok)}
+.qs li.done b{color:var(--ok)}
+.qs li.half b{color:var(--ink-soft)}
+main ol.plain li .f{white-space:normal}
+main ol.nolist{list-style:none;padding-left:0}
+main ol.nolist>li{margin:.6rem 0}
+
+/* ---- 6.6 proof wall + tap-to-trace ---- */
+.pwall{border:2px solid var(--ink);background:var(--sheet);padding:.9rem 1rem .6rem;margin:1.4rem 0 1.2rem}
+.pw-h{font:700 .78rem var(--font-body);letter-spacing:.12em;color:var(--accent);margin:.2rem 0 .35rem}
+.pw-h+.pw-l{margin-top:0}
+.pw-l{margin:0 0 .5rem}
+.pw-no{display:block;font:600 .72rem var(--font-mono);color:var(--ink-faint);margin:0 0 .05rem}
+.pwall .fx.wrap{border:none;background:none;padding:0;margin:0;font-size:.95rem;line-height:1.7}
+.fx.wrap[data-unf]{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.fx.wrap[data-unf] .u{border-radius:3px;transition:background-color .2s,color .2s}
+.fx.wrap[data-unf] .u.hov{outline:1px dashed var(--accent);outline-offset:1px}
+.fx.wrap[data-unf].has-sel{color:var(--ink-faint)}
+.fx.wrap[data-unf] .anc{color:var(--ink-soft);background:var(--accent-wash)}
+.fx.wrap[data-unf] .sel{color:var(--ink);background:var(--hl);box-shadow:0 0 0 1.5px var(--alert);-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.unf-pop{--u0:#2C3FA6;--u1:#1C7A55;--u2:#BF3A2B;--u3:#A66A12;--u4:#7C3AED;--u5:#0E7490}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .unf-pop{--u0:#93A4FF;--u1:#5ED0A0;--u2:#FF8170;--u3:#E8B455;--u4:#B79CFF;--u5:#5CC8E0}}
+:root[data-theme="dark"] .unf-pop{--u0:#93A4FF;--u1:#5ED0A0;--u2:#FF8170;--u3:#E8B455;--u4:#B79CFF;--u5:#5CC8E0}
+@keyframes unfpop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.unf-pop{position:relative;border:1px solid var(--rule);border-top:3px solid var(--accent);background:var(--paper);padding:.6rem .7rem .5rem;margin:.4rem 0 .8rem;animation:unfpop .25s ease-out}
+.unf-x{all:unset;position:absolute;top:.2rem;right:.3rem;cursor:pointer;font-size:1.25rem;line-height:1;color:var(--ink-faint);padding:.25rem .45rem}
+.unf-x:focus-visible{outline:2px solid var(--accent)}
+.unf-pop .unf-h{font:700 .78rem var(--font-body);color:var(--ink-soft);margin:0 2rem .4rem 0}
+.unf-note{border:1px solid var(--accent);background:var(--accent-wash);padding:.5rem .65rem;margin:0 0 .6rem;font-size:.9rem;line-height:1.7}
+.unf-note .nh{display:block;font:700 .76rem var(--font-body);color:var(--accent);margin-bottom:.15rem}
+.unf-note table{border-collapse:collapse;margin:.4rem 0 .1rem;font-size:.82rem}
+.unf-note td,.unf-note th{border:1px solid var(--rule-strong);padding:.1rem .45rem;text-align:center}
+.unf-note th{font-weight:700}
+.unf-path{list-style:none;margin:0;padding:0}
+.unf-path li{margin:0 0 .25rem}
+.unf-row{all:unset;box-sizing:border-box;display:block;cursor:pointer;border-left:4px solid var(--c);background:var(--sheet);padding:.26rem .55rem .3rem}
+.unf-row:hover{background:var(--accent-wash)}
+.unf-row:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.unf-row.is-cur{background:var(--hl)}
+.unf-row .m{display:block;font-weight:700;font-size:.88rem;line-height:1.55;color:var(--ink)}
+.unf-row .sn{display:block;font-family:"Times New Roman","Shippori Mincho B1",serif;font-size:.84rem;color:var(--ink-soft);word-break:break-all;line-height:1.45}
+.unf-row .tg{display:block;font:500 .7rem var(--font-mono);color:var(--ink-faint);margin-top:.05rem}
+
+.fxr{border:1px solid var(--rule);background:var(--sheet);padding:.55rem .8rem;margin:1rem 0 1.3rem}
+.fr{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:.1rem 1rem;padding:.18rem 0;border-bottom:1px dotted var(--rule);align-items:baseline}
+.fr:last-child{border-bottom:none}
+.frf{font-family:"Times New Roman","Shippori Mincho B1",serif;font-size:.95rem;white-space:pre-wrap;word-break:break-all}
+.frj{font-size:.84rem;line-height:1.5;color:var(--ink-soft)}
+@media (max-width:640px){.fr{grid-template-columns:1fr;gap:0}.frj{padding-left:1.3em}}
+</style>
+
+<style>
+.toc .toc-lock{display:grid;grid-template-columns:3.1rem 1fr;gap:.25rem;padding:.26rem .5rem;font-size:.84rem;line-height:1.5;color:var(--ink-faint)}
+.toc .toc-lock span{font:500 .7rem var(--font-mono);color:var(--ink-faint);padding-top:.15rem}
+.toc-note{margin:.8rem .5rem 0;font-size:.8rem;line-height:1.6;color:var(--ink-soft)}
+.toc .toc-note a{display:inline;padding:0;border-radius:0;font-size:inherit;line-height:inherit;color:var(--accent);background:none;text-decoration:underline}
+.toc-mobile .toc-note{margin:.2rem 0 .9rem}
+.xref{color:inherit}
+.ts-bar{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1.2rem;justify-content:space-between;max-width:72rem;margin:0 auto;padding:calc(.7rem + env(safe-area-inset-top,0px)) 20px .7rem;font-size:.86rem;border-bottom:1px solid var(--rule)}
+.ts-bar a{text-decoration:none}
+.ts-bar .ts-what{color:var(--ink-soft)}
+.ts-bar .ts-what b{color:var(--ink);font-weight:700}
+@media (max-width:560px){.ts-bar .ts-what{display:none}}
+.ts-end{margin:5rem 0 0;border-top:2px solid var(--ink);padding-top:1.4rem}
+.ts-end .ts-k{font:600 .8rem var(--font-mono);letter-spacing:.16em;color:var(--accent);margin:0 0 .35rem}
+.ts-end h2{margin:0 0 1rem}
+.ts-rest{list-style:none;margin:1.2rem 0 1.6rem;padding:0;border-top:1px solid var(--rule)}
+.ts-rest li{display:grid;grid-template-columns:4.2rem minmax(0,1fr);gap:.6rem;padding:.38rem 0;border-bottom:1px solid var(--rule);font-size:.95rem}
+.ts-rest li span{font:500 .76rem var(--font-mono);color:var(--ink-faint);padding-top:.2rem}
+.ts-buy{display:inline-flex;align-items:center;justify-content:center;min-height:3rem;padding:.7rem 1.6rem;background:var(--accent);color:var(--paper);font-weight:700;font-size:1.05rem;text-decoration:none;line-height:1.4}
+.ts-buy:hover{filter:brightness(1.08)}
+.ts-buy:focus-visible{outline:2px solid var(--ink);outline-offset:3px}
+.ts-fine{margin:.9rem 0 0;font-size:.86rem;color:var(--ink-soft);line-height:1.8}
+.ts-links{margin:2.2rem 0 0;display:flex;flex-wrap:wrap;gap:.4rem 1.4rem;font-size:.86rem}
+</style>
+</head>
+<body>
+<div class="ts-bar"><a href="../">← 読みもの一覧</a><span class="ts-what"><b>試し読み</b>　序章と第1章</span><a href="#tsuzuki">続きを読む（500円）</a></div>
+
+
+<div class="progress" aria-hidden="true"><span id="prog"></span></div>
+
+<div class="page">
+<div class="layout">
+
+<nav class="toc-side" aria-label="目次">
+  <p class="toc-title">CONTENTS</p>
+  <div class="toc" id="toc-side">
+    <ol>
+      <li class="grp">準備</li>
+      <li><a href="#ch0"><span>序章</span>不完全性定理とは何か</a></li>
+      <li><a href="#ch1"><span>第1章</span>うそつき文をつくりかえる</a></li>
+      <li><span class="toc-lock"><span>第2章</span>ルールブックと証明</span></li>
+      <li><span class="toc-lock"><span>第3章</span>文を数にする</span></li>
+      <li><span class="toc-lock"><span>第4章</span>「この」なしで自分を指す</span></li>
+      <li class="grp">証明</li>
+      <li><span class="toc-lock"><span>第5章</span>証明の設計図</span></li>
+      <li><span class="toc-lock"><span>第6章</span>① 舞台を作る</span></li>
+      <li><span class="toc-lock"><span>第7章</span>② 部品A: 計算の補題</span></li>
+      <li><span class="toc-lock"><span>第8章</span>③ 部品B: 対角化の補題</span></li>
+      <li><span class="toc-lock"><span>第9章</span>④ 組み立て</span></li>
+      <li class="grp">発展</li>
+      <li><span class="toc-lock"><span>第10章</span>第二不完全性定理</span></li>
+      <li><span class="toc-lock"><span>第11章</span>穴はふさげるか</span></li>
+      <li><span class="toc-lock"><span>終章</span>ゲーデルが示したこと</span></li>
+      <li><span class="toc-lock"><span>付録</span>用語と年表</span></li>
+    </ol><p class="toc-note">色の薄い章は、<a href="#tsuzuki">続き（500円）</a>で読めます。</p>
+  </div>
+</nav>
+
+<main>
+
+<header class="hero">
+  <p class="eyebrow">中学数学から読む不完全性定理</p>
+  <h1>数学の<wbr>ルールブックは、<br>なぜ<wbr>完成しないのか</h1>
+  <p class="lead">数学には、正しいのに、絶対に証明できない文がある。「難しすぎて、まだ誰も証明できていない」のではない。「どうやっても証明できない」ということが、証明されている。1930年、それを示したのは24歳のゲーデルだった。足し算と掛け算を扱える数学のルールブックには、どう作っても、証明も否定もできない文が必ず残る。このページでは、中学校の数学だけを足場にして、その文を自分の手で作り、定理を最後まで証明する。学校では習わない数学なので、中学生も大人も、同じスタートラインから読める。</p>
+
+  <div class="rb" role="img" aria-label="足し算だけを扱うルールブックは完成する。足し算と掛け算を扱うルールブックは、穴を見つけてルールに足しても、新しいルールブックにまた新しい穴があき、いつまでも完成しない。">
+    <div class="rb-row">
+      <span class="rb-k">足し算だけ</span>
+      <ol class="rb-chain"><li><span class="bk">ルールブック</span></li><li class="done"><b>完成</b></li></ol>
+      <span class="rb-note good">どんな文も、証明か否定のどちらかができる</span>
+    </div>
+    <div class="rb-row">
+      <span class="rb-k">足し算と掛け算</span>
+      <ol class="rb-chain">
+        <li><span class="bk">T<sub>0</sub></span></li><li><span class="hole">穴 G<sub>0</sub></span></li>
+        <li><span class="bk">T<sub>1</sub></span></li><li><span class="hole">穴 G<sub>1</sub></span></li>
+        <li><span class="bk">T<sub>2</sub></span></li><li><span class="hole">穴 G<sub>2</sub></span></li>
+        <li class="dots">…</li>
+      </ol>
+      <span class="rb-note bad">穴をルールに足すたびに、新しいルールブックにまた穴があく</span>
+    </div>
+  </div>
+  <p class="hero-cap">上の段は足し算だけのルールブック（プレスブルガー算術）で、どんな文も証明か否定ができる。下の段は足し算と掛け算のルールブック（ペアノ算術など）で、証明も否定もできない文（穴）が必ずある。穴をルールに足しても、また新しい穴があく。読み終えたとき、この穴の作り方と、掛け算が入ると穴があく理由が説明できるようになっているはずだ。</p>
+
+  <dl class="prereq">
+    <dt>前提</dt><dd>中学校の数学（文字式、素因数分解）。それ以外はすべてこのページの中で説明する。</dd>
+    <dt>読み方</dt><dd>各章の最初に「証明での役割」を書いた。「いま何のためにこれをやっているのか」がわからなくなったら、そこを読み直してほしい。各章の終わりの「小問」は、押すと答えが開く。「くわしく」「なぜ？」の箱は、閉じたままでも話はつながる。気になったときだけ開けばいい。</dd>
+    <dt>地図</dt><dd>証明の全体像は<span class="xref">第5章「証明の設計図」</span>にまとめてある。序章の最後にも短い地図がある。途中で迷ったら、いつでも戻ってこられる。</dd>
+  </dl>
+
+  <details class="toc-mobile">
+    <summary>目次</summary>
+    <div class="toc">
+      <ol>
+      <li class="grp">準備</li>
+      <li><a href="#ch0"><span>序章</span>不完全性定理とは何か</a></li>
+      <li><a href="#ch1"><span>第1章</span>うそつき文をつくりかえる</a></li>
+      <li><span class="toc-lock"><span>第2章</span>ルールブックと証明</span></li>
+      <li><span class="toc-lock"><span>第3章</span>文を数にする</span></li>
+      <li><span class="toc-lock"><span>第4章</span>「この」なしで自分を指す</span></li>
+      <li class="grp">証明</li>
+      <li><span class="toc-lock"><span>第5章</span>証明の設計図</span></li>
+      <li><span class="toc-lock"><span>第6章</span>① 舞台を作る</span></li>
+      <li><span class="toc-lock"><span>第7章</span>② 部品A: 計算の補題</span></li>
+      <li><span class="toc-lock"><span>第8章</span>③ 部品B: 対角化の補題</span></li>
+      <li><span class="toc-lock"><span>第9章</span>④ 組み立て</span></li>
+      <li class="grp">発展</li>
+      <li><span class="toc-lock"><span>第10章</span>第二不完全性定理</span></li>
+      <li><span class="toc-lock"><span>第11章</span>穴はふさげるか</span></li>
+      <li><span class="toc-lock"><span>終章</span>ゲーデルが示したこと</span></li>
+      <li><span class="toc-lock"><span>付録</span>用語と年表</span></li>
+      </ol><p class="toc-note">色の薄い章は、<a href="#tsuzuki">続き（500円）</a>で読めます。</p>
+    </div>
+  </details>
+</header>
+
+<!-- ====================== 序章 ====================== -->
+<section class="chapter" id="ch0">
+<header class="ch-head">
+  <p class="ch-no">序章</p>
+  <h2>不完全性定理とは何か</h2>
+  <p class="ch-lede">1930年9月、ドイツの町ケーニヒスベルクで、2人の数学者が1日違いで正反対のことを言った。世界一の数学者は「われわれは知るであろう」と講演し、その前日、無名の24歳が、それをくつがえす結果をひとことだけ発表していた。この章では、何がぶつかったのかを確かめる。誤解されやすいこの定理が、何を言っていて、何を言っていないのかも、最初にはっきりさせておく。</p>
+</header>
+
+<h3><span class="sn">0.1</span>数学は「証明」で正しさを決める</h3>
+<p>数学と理科のいちばんの違いは、実験にある。理科では、実験や観察をくり返して正しさを確かめる。100回やって100回同じ結果が出れば、それは立派な証拠だ。ところが数学では、例をいくつ確かめても「正しい」とは言わない。なぜそこまで疑り深いのか。数学で実験をしてみよう。</p>
+<div class="box ex">
+  <span class="box-label">例　40回続いても、41回目で外れる</span>
+  <p><span class="f"><i>n</i><sup>2</sup> + <i>n</i> + 41</span> に、<span class="f"><i>n</i> = 0, 1, 2, …</span> を順に入れていく。</p>
+  <div class="tbl-wrap"><table class="t">
+    <thead><tr><th class="c"><span class="f"><i>n</i></span></th><th class="c">0</th><th class="c">1</th><th class="c">2</th><th class="c">3</th><th class="c">4</th><th class="c">5</th><th class="c">…</th><th class="c">39</th><th class="c">40</th></tr></thead>
+    <tbody><tr><td class="c">値</td><td class="c">41</td><td class="c">43</td><td class="c">47</td><td class="c">53</td><td class="c">61</td><td class="c">71</td><td class="c">…</td><td class="c">1601</td><td class="c"><strong class="no">1681</strong></td></tr></tbody>
+  </table></div>
+  <p>41, 43, 47, 53, 61, 71 と、出てくる数はどれも素数だ。この調子で <span class="f"><i>n</i> = 39</span> まで、40回続けて素数が出る。「いつでも素数になる」と言いたくなるところだが、<span class="f"><i>n</i> = 40</span> では <span class="f">1681 = 41 × 41</span> となって、素数ではなくなる。</p>
+</div>
+<p>理科の実験なら、40回続けて同じ結果が出れば大発見だ。数学では、それでも0点になる。</p>
+<p>例をいくら集めても、次の1回で外れるかもしれない。だから数学では、「どんな <span class="f"><i>n</i></span> でも成り立つ」ことを、例を調べずに理屈だけで示す。これが<strong>証明</strong>だ。いったん証明された事実は、何万年たっても、どこの国でも正しい。数学が「いちばん確かな学問」と言われるのは、このためだ。</p>
+<p>数学者も実験はする。コンピュータで何万通りも試して、予想を立てる。ただ、実験で決着をつけることはしない。決めるのは証明だけだ。</p>
+<p>では、逆はどうだろう。<strong>正しいことは、どれも証明できるのだろうか。</strong>このページは、まるごとこの問いへの答えだ。</p>
+
+<h3><span class="sn">0.2</span>証明には出発点がいる</h3>
+<p>証明は、「すでに正しいとわかっていること」から、理屈で一歩ずつ進む。では、その「すでに正しいこと」は、どうして正しいとわかったのか。それも証明されたからだ。では、その証明の出発点は……とさかのぼっていくと、どこかで「ここは証明なしで認める」という出発点が必要になる。これを<strong>公理</strong>という。</p>
+<p>小さな子どもの「なんで？」攻撃に似ている。「なんで空は青いの？」「なんで光が散らばるの？」「なんで？」……どこまでも続く「なんで？」は、最後には大人の「そういうものだから！」で止まる。数学の公理は、この「そういうものだから」を、全員で最初に決めておくものだ。</p>
+<p>いちばん有名な例は、紀元前300年ごろのユークリッドの『原論』だ。「2つの点を通る直線を引ける」のような当たり前の約束5つから出発して、数百の定理をすべて証明でつないでみせた。</p>
+<p>公理と、「この形の文からは、この形の文を導いてよい」という推論のルールをひとまとめにしたものを、このページでは<strong>ルールブック</strong>と呼ぶ。正式には公理系、または形式体系という。数学の定理とは、ルールブックから証明できる文のことだ。</p>
+
+<h3><span class="sn">0.3</span>ヒルベルトの夢</h3>
+<p>20世紀のはじめ、数学は大きな不安を抱えていた。1902年6月、ドイツの数学者フレーゲのもとに、イギリスのラッセルから1通の手紙が届く。フレーゲは、算数のすべてを論理だけから組み立てる大著の第2巻を、ちょうど印刷に回したところだった。手紙には、その土台から矛盾が出てしまうことが、短く書かれていた。いまラッセルのパラドックスと呼ばれているものだ。</p>
+<p>フレーゲは本の巻末に、仕事を終えたあとで建物の土台が揺らぐことほど、学者にとって不幸なことはない、という意味の言葉を書き足した。土台に矛盾があるなら、その上に建てた定理も信用できなくなる。しかも同じ矛盾は、数学のあらゆるものの土台とされていた集合論にも、そのまま現れた。</p>
+<p>そこでドイツの大数学者ヒルベルトは、1920年代に次の計画を立てた。数学全体を1冊のルールブックに書き直し、</p>
+<ol class="plain">
+  <li>そのルールブックから、決して矛盾が出てこないこと（<strong>無矛盾</strong>）と、</li>
+  <li>どんな数学の文も、証明か否定のどちらかが必ずできること（<strong>完全</strong>）を、</li>
+  <li>誰も文句をつけられない、確実な方法で証明しよう。</li>
+</ol>
+<p>これがうまくいけば、数学は永遠に安全で、しかも「わからない問題」は原理的にはなくなる。</p>
+<p>当時、「人間には、永遠にわからないことがある」という考えが広まっていた。19世紀の生理学者デュ・ボア＝レーモンが唱えた、「イグノラビムス（われわれは知ることはないだろう）」という言葉だ。ヒルベルトは、少なくとも数学にそんなものはない、と信じていた。1930年9月8日、故郷ケーニヒスベルクでの講演を、ヒルベルトはこう結んだ。講演はラジオでも流れた。</p>
+<p class="fx jp">「われわれは知らねばならない。われわれは知るであろう。」</p>
+<p>答えを知ろうとするのは人間の務めで、どんな問題にも、いつか必ず答えが出る。そういう宣言だ。この言葉は、このページの最後にもう一度出てくる。</p>
+<p>ところがその前日、同じ町で開かれていた学会の討論の席で、24歳のゲーデルが、この夢が実現しないことを示す結果を、ひとことだけ発表していた。会場はほとんど反応しなかった。すぐに意味に気づいたのは、のちにコンピュータの設計でも名を残すフォン・ノイマンくらいだったと言われる。彼は討論のあと、ゲーデルをつかまえて話し込んだ。</p>
+
+<h3><span class="sn">0.4</span>言葉の準備</h3>
+<div class="box def">
+  <span class="box-label">定義 0.1　否定・無矛盾・完全</span>
+  <p>文 A に対して、「A ではない」という文を A の<strong>否定</strong>といい、<span class="f">¬A</span> と書く（「ノット A」と読む）。ルールブックで <span class="f">¬A</span> が証明できるとき、A を<strong>否定できる</strong>という。</p>
+  <p>ある文 A について、A と <span class="f">¬A</span> の両方が証明できてしまうとき、そのルールブックは<strong>矛盾している</strong>という。そうならないとき、<strong>無矛盾</strong>であるという。</p>
+  <p>どんな文 A についても、A か <span class="f">¬A</span> の少なくとも一方が証明できるとき、そのルールブックは<strong>完全</strong>であるという。</p>
+</div>
+<p>イメージをつかむために、ルールブックを「数についての『はい・いいえ』クイズに答える機械」だと思ってみよう。クイズ「7は素数か？」に「はい」と答えるのは、「7は素数」を証明することにあたる。「いいえ」と答えるのは、それを否定することにあたる。</p>
+<ul>
+  <li><strong>無矛盾</strong>とは、同じクイズに「はい」と「いいえ」の両方を答えることがない、ということだ。</li>
+  <li><strong>完全</strong>とは、どんなクイズにも、「はい」か「いいえ」のどちらかを必ず答えられる、ということだ。答えに詰まるクイズがひとつもない。</li>
+</ul>
+<p>ヒルベルトが欲しかったのは、決して食い違わず、しかもどんなクイズにも答えられる機械だった。</p>
+
+<details class="more">
+  <summary><span class="more-tag">よくある誤解</span><span>「数学はあやふやだ」「人間は機械を超えている」は本当？</span><span class="more-open"></span></summary>
+  <div class="more-body">
+<ol>
+    <li><strong>「数学はあやふやだ」</strong>は間違い。すでに証明された定理は、これまでどおり正しい。不完全性定理は、ルールブックの「届かない場所」があると言っているだけで、届く場所の正しさを疑わせるものではない。</li>
+    <li><strong>「どんなルールブックも不完全だ」</strong>も間違い。定理には条件がある。たとえば足し算だけを扱うルールブックは、上の図のように完全にできる（第11章）。</li>
+    <li><strong>「証明できない文は、正しいか間違いか決まっていない」</strong>も間違い。このページで作る「穴」の文 G は、実は<strong>正しい</strong>文だ（第9章）。問題は正しいかどうかではなく、そのルールブックで証明できるかどうかだ。</li>
+    <li><strong>「人間は機械を超えている」「法律や社会にも必ず穴がある」</strong>は、この定理からは出てこない。定理が語っているのは、条件を満たす数学のルールブックのことだけだ。</li>
+  </ol>
+  </div>
+</details>
+
+<h3><span class="sn">0.5</span>このページのゴールと地図</h3>
+<div class="box thm">
+  <span class="box-label">定理　第一不完全性定理（ゲーデル、1931年）</span>
+  <p>ルールブック T が、次の3つの条件を満たすとする。</p>
+  <p>(a) 無矛盾である。<br>(b) 証明が正しいかどうかを、機械的にチェックできる。<br>(c) 自然数の足し算と掛け算の、基本的な計算ができる。</p>
+  <p>このとき、T では証明も否定もできない文 G がある。さらに、T が正しい文しか証明しないなら、G は正しい文である。</p>
+</div>
+<p>3つの条件の意味は、第2章でくわしく説明する。いまは「ふつうの数学のルールブックは、どれもこの3つを満たす」と思っておけばよい。</p>
+<p>証明のカギになるアイデアはひとつしかない。<strong>自分自身について語る文</strong>だ。あらすじを先に言っておこう。</p>
+<div class="box key">
+  <span class="box-label">証明のあらすじ</span>
+  <p>「この文は、T では証明できない」という文を、数学の言葉だけで作る。もし T がこの文を証明できたら、T は「証明できない」と言っている文を証明したことになって、自分と食い違う。だから証明できない。すると、この文の言っていることは本当になる。正しいのに証明できない文ができた。</p>
+</div>
+<p>アイデアそのものは、この3行で済む。難しいのは、「この文は証明できない」という文を、数のことしか語れない数学の言葉で<strong>本当に作ってみせる</strong>ところだ。このページの大部分は、そのためにある。</p>
+<ol class="route">
+  <li><span class="route-k">準備</span><div><p class="route-t">第1〜4章</p><p>うそつきのパラドックスからアイデアを取り出し（第1章）、ルールブックと証明をはっきり決める（第2章）。そのあと、文を数に変える方法（第3章）と、「この」を使わずに自分を指す方法（第4章）を、日本語と素因数分解で練習する。</p></div></li>
+  <li class="main"><span class="route-k">証明</span><div><p class="route-t">第5〜9章</p><p>第5章で証明の設計図（完成図）を示す。第6章で舞台を作り、第7章と第8章で2つの部品を証明し、第9章で組み立てる。</p></div></li>
+  <li><span class="route-k">発展</span><div><p class="route-t">第10・11章・終章</p><p>「数学は自分が矛盾しないことを証明できない」という第二不完全性定理。穴はふさげるのか、なぜ掛け算が入ると穴があくのか。そして、わざと作ったのではない、本物の「証明できない文」。</p></div></li>
+</ol>
+<p>道のりの途中で、次の4つの問いに答えていく。読み終えたときには、4つとも自分の言葉で答えられるようになっているはずだ。</p>
+<ol class="qs">
+  <li><b>問1</b><p>正しい文は、どれも証明できるのか。<small>第9章で答える。</small></p></li>
+  <li><b>問2</b><p>数学は、自分が矛盾しないことを、自分で証明できるのか。<small>第10章で答える。ヒルベルトの夢の最後の1つ。</small></p></li>
+  <li><b>問3</b><p>証明できない文が見つかったなら、それをルールに足して穴をふさげばいいのではないか。<small>第11章で答える。</small></p></li>
+  <li><b>問4</b><p>証明できない文とは、わざわざ作った変な文だけなのか。<small>終章で答える。</small></p></li>
+</ol>
+</section>
+
+<!-- ====================== 第1章 ====================== -->
+<section class="chapter" id="ch1">
+<header class="ch-head">
+  <p class="ch-no">第1章</p>
+  <h2>うそつき文を、証明の話につくりかえる</h2>
+  <p class="ch-lede">「この文は、うそである。」たった1行で、2000年以上も人を悩ませてきた文がある。ゲーデルの証明のアイデアは、この文の中に眠っていた。「うそ」の1語を「証明できない」に取り替えると、パラドックスは、数学の歴史を変える文に生まれ変わる。この章では、その取り替えを、言葉だけで試してみる。</p>
+  <p class="ch-role"><span>証明での役割</span>証明の発想そのもの。「この文は証明できない」という文が、なぜ「正しいのに証明できない文」になるのかを、数式なしで先に理解する。あわせて、その文を数学の中に作るために越えるべき壁を確認する。</p>
+</header>
+
+<h3><span class="sn">1.1</span>うそつきのパラドックス</h3>
+<p>次の文を考えてみよう。</p>
+<p class="fx jp">「この文は、うそである。」</p>
+<p>この文は本当だろうか、うそだろうか。2つの場合に分けて考える。</p>
+<ul>
+  <li><strong>本当だとすると</strong>: 書いてあること「この文はうそ」が本当になるので、この文はうそだ。本当だとしたのに、うそになってしまった。</li>
+  <li><strong>うそだとすると</strong>: 「この文はうそ」がうそなので、この文は本当だ。うそだとしたのに、本当になってしまった。</li>
+</ul>
+<p>どちらを選んでも食い違う。これが<strong>うそつきのパラドックス</strong>だ。紀元前4世紀、古代ギリシャの哲学者エウブリデスが考えたものとされている。</p>
+<p>よく似た話に、「クレタ人はみんなうそつきだ」とクレタ人のエピメニデスが言った、というものがある。実はこちらは、パラドックスにならない。発言が本当なら、エピメニデス自身もうそつきになって食い違う。だから発言はうそだと決まり、それで終わりだ（正直なクレタ人が1人でもいれば、発言はうそになる）。どう考えても逃げ道がないのは、「この文は、うそである。」のほうだ。</p>
+<p>ここで注意してほしいのは、自分自身について語る文（<strong>自己言及</strong>）そのものが悪いわけではない、ということだ。「この文は、ひらがなを含む」は本当で、「この文は、英語で書かれている」はうそだ。どちらも何の問題も起こさない。困るのは、自己言及と「うそ」を組み合わせたときだけだ。</p>
+
+<h3><span class="sn">1.2</span>「うそ」を「証明できない」に取り替える</h3>
+<p>ゲーデルのアイデアは、「うそである」を「証明できない」に取り替えることだった。ルールブックをひとつ決めて T と呼び、次の文を考える。</p>
+<p class="fx jp">「この文は、T では証明できない。」</p>
+<p>この文を G と呼ぼう。うそつき文と同じように、2つの場合に分けて考える。</p>
+<ul>
+  <li><strong>場合1　G が T で証明できるとする</strong>: G は「この文は証明できない」と言っているのに、実際には証明できた。G の言っていることは外れているので、G は<strong>間違った文</strong>だ。つまり T は、間違った文を証明したことになる。T が正しい文しか証明しないルールブックなら、これは起こらない。</li>
+  <li><strong>場合2　G が T で証明できないとする</strong>: G の言っていること「この文は証明できない」は、そのとおりだ。だから G は<strong>正しい文</strong>だ。ここには何の食い違いもない。</li>
+</ul>
+<p>T が正しい文しか証明しないなら、場合1は消えて、場合2だけが残る。つまり G は<strong>正しいのに、T では証明できない</strong>文だ。さらに、G が正しいのだから、その否定 <span class="f">¬G</span>（「G は証明できる」）は間違った文で、これも T では証明できない。G は証明も否定もできない。</p>
+
+<figure class="fig">
+  <div class="fork">
+    <div class="fork-col">
+      <p class="fork-h">うそつき文</p>
+      <p class="fork-s">「この文は、うそである。」</p>
+      <p class="fork-b bad"><b>本当だとすると</b>書いてあるとおりうそになる → <em>食い違う</em></p>
+      <p class="fork-b bad"><b>うそだとすると</b>書いてあることの逆で本当になる → <em>食い違う</em></p>
+      <p class="fork-end">どちらも食い違う。答えが出ない（パラドックス）。</p>
+    </div>
+    <div class="fork-col">
+      <p class="fork-h">ゲーデルの文 G</p>
+      <p class="fork-s">「この文は、T では証明できない。」</p>
+      <p class="fork-b bad"><b>証明できるとすると</b>T が間違った文を証明したことになる → <em>起こらない</em></p>
+      <p class="fork-b good"><b>証明できないとすると</b>書いてあるとおりで、G は正しい → <em>食い違わない</em></p>
+      <p class="fork-end">片方だけが残る。正しいのに証明できない文がある（定理）。</p>
+    </div>
+  </div>
+  <figcaption><span class="fig-no">図 1.1</span>うそつき文とゲーデルの文の比較。「うそ」を「証明できない」に替えると、2つの場合のうち片方だけが消え、もう片方が答えとして残る。</figcaption>
+</figure>
+
+<div class="box key">
+  <span class="box-label">ここが核心</span>
+  <p>「正しい」と「証明できる」は、同じものではない。うそつき文では2つの場合がどちらも壊れたが、ゲーデルの文では片方だけが壊れて、もう片方がきちんと残る。残った場合が「正しいのに証明できない文」だ。</p>
+</div>
+
+<h3><span class="sn">1.3</span>でも、これはまだ証明ではない</h3>
+<p>ここまで読んで「なんだ、言葉遊びじゃないか」と思った人は鋭い。上の議論は、まだ証明とは呼べない。少なくとも3つ、怪しいところがある。</p>
+<p><strong>1つめ。数学の文は、数のことしか語れない。</strong>算術のルールブックが扱う文は、「<span class="f">3 + 5 = 8</span>」「7は素数」のような、数についての文だ。ところが G は「この文は証明できない」と、文や証明について語っている。数学の文で、本当にそんなことが言えるのだろうか。</p>
+<p><strong>2つめ。場合1の推理を、T 自身がたどれるか。</strong>場合1では「G を証明できたら、G の言っていることと食い違う」と言った。でも、食い違いが本当に T の中で起きるには、T 自身が「G は証明できる」と認める必要がある。それは私たちが外から見て思うことで、T がそう認めるかどうかは別の話だ。</p>
+<p><strong>3つめ。数学の文には「この」がない。</strong>「<span class="f"><i>x</i> + 0 = <i>x</i></span>」のような数学の文には、「この文」「わたし」のように自分を指す言葉がない。どこを読んでも、自分自身を指してはいない。</p>
+<p>ゲーデルの仕事は、この3つの壁をすべて越えて、G を本物の数学の文として作ってみせたことにある。</p>
+<figure class="fig">
+  <div class="tbl-wrap"><table class="t">
+    <thead><tr><th>壁</th><th>越え方のアイデア</th><th>練習</th><th>本番</th></tr></thead>
+    <tbody>
+      <tr><td>数学の文は数のことしか語れない</td><td>文と証明に<strong>背番号</strong>（ゲーデル数）をつけて、「証明できる」を数の性質にする</td><td>第3章</td><td>第6章</td></tr>
+      <tr><td>T 自身が推理をたどれるか</td><td>「計算で確かめられる事実は、T も証明できる」ことを使う</td><td>第2章</td><td>第7章</td></tr>
+      <tr><td>数学の文には「この」がない</td><td>「<strong>自分入れ</strong>」という操作で、自分を指す文を組み立てる（対角化）</td><td>第4章</td><td>第8章</td></tr>
+    </tbody>
+  </table></div>
+  <figcaption><span class="fig-no">表 1.1</span>ゲーデルが越えた3つの壁。準備の章で道具を練習し、証明の章で本番に使う。</figcaption>
+</figure>
+
+<details class="more">
+  <summary><span class="more-tag">なぜ？</span><span>なぜ「うそ」のままではだめなのか</span><span class="more-open"></span></summary>
+  <div class="more-body">
+  <p>「うそつき文」を数学で作れば、もっと話が早いのではないか、と思うかもしれない。ところが、それはできない。第8章の方法を使うと、「正しい」という言葉が数の言葉で書けると仮定したとたん、数学の中にうそつき文が作れてしまい、本物の矛盾が出る。だから「正しい」は数の言葉では書けない（タルスキの定理）。一方「証明できる」は、第6章で見るように、計算を土台にして数の言葉で書ける。ゲーデルが「うそ」ではなく「証明できない」を選んだのは、言葉遊びではなく、数学の中で書けるのがこちらだけだからだ。</p>
+  </div>
+</details>
+<p>日本語でなら、正しいのに証明できない文は、もうできてしまった。あとは、これを本物の数学の文にするだけだ。ただし、そのためには3つの壁を越えなければならない。最初の一歩として、次の章では「証明」とは何かを、手で触れられる形にする。</p>
+
+<details class="q">
+  <summary><span class="q-no">小問 1.1</span><span>「この文は、T で証明できる。」はどうなるか。2つの場合を調べよ。</span><span class="q-open">答え</span></summary>
+  <div class="ans">
+    <p>証明できるとすると、言っていることは本当で、T は正しい文を証明しただけだ。食い違いはない。証明できないとすると、言っていることは外れているが、T はその間違った文を証明しなかっただけだ。これも食い違わない。</p>
+    <p>どちらの場合も食い違わないので、この推理だけでは決まらない。実は「証明できる」ほうが正しいことが、1955年にレーブによって示された（レーブの定理）。</p>
+  </div>
+</details>
+<details class="q">
+  <summary><span class="q-no">小問 1.2</span><span>2つの文 A「B は本当だ」、B「A はうそだ」は、パラドックスになるか。</span><span class="q-open">答え</span></summary>
+  <div class="ans">
+    <p>なる。A が本当なら B も本当で、B によれば A はうそ。食い違う。A がうそなら B もうそで、「A はうそだ」がうそなので A は本当。やはり食い違う。「この」を使わなくても、文どうしが指し合えば自己言及は起こる。第4章では、このように「自分を間接的に指す」方法を、もっと確実な形で作る。</p>
+  </div>
+</details>
+</section>
+
+<!-- ====================== 第2章 ====================== -->
+
+<section class="ts-end" id="tsuzuki">
+  <p class="ts-k">試し読みはここまで</p>
+  <h2>続きは、第2章から</h2>
+  <p>ここから先も、同じ調子で最後まで書いてある。残りの章はこれだけある。</p>
+  <ol class="ts-rest"><li><span>第2章</span>ルールブックと証明</li><li><span>第3章</span>文を数にする</li><li><span>第4章</span>「この」なしで自分を指す</li><li><span>第5章</span>証明の設計図</li><li><span>第6章</span>① 舞台を作る</li><li><span>第7章</span>② 部品A: 計算の補題</li><li><span>第8章</span>③ 部品B: 対角化の補題</li><li><span>第9章</span>④ 組み立て</li><li><span>第10章</span>第二不完全性定理</li><li><span>第11章</span>穴はふさげるか</li><li><span>終章</span>ゲーデルが示したこと</li><li><span>付録</span>用語と年表</li></ol>
+  <p><a class="ts-buy" href="https://buy.stripe.com/7sY3cugWm0ux13Y5RO5Vu04">続きを読む（500円）</a></p>
+  <p class="ts-fine">カード、Apple Pay、Google Payで払えます。アカウントの登録はいりません。<br>払い終わると、すぐにこのページと同じ形で全部読めます。ファイルとして保存もできます。</p>
+  <p class="ts-links"><a href="../">ほかの読みもの</a><a href="../../">異次元のボードゲーム部屋</a><a href="https://yatara-math.kiichi-kitayama.workers.dev/tokushoho/">特定商取引法に基づく表記</a></p>
+</section>
+</main>
+</div>
+</div>
+<script>
+/* reading progress and the current chapter in the side index */
+(() => {
+  const bar = document.getElementById('prog');
+  const secs = [...document.querySelectorAll('section.chapter, #tsuzuki')];
+  const links = [...document.querySelectorAll('#toc-side a[href^="#"]')];
+  let ticking = false;
+  const update = () => {
+    ticking = false;
+    const h = document.documentElement, max = h.scrollHeight - innerHeight;
+    if (bar) bar.style.transform = `scaleX(${max > 0 ? Math.min(1, scrollY / max) : 0})`;
+    let cur = '';
+    for (const s of secs) if (s.getBoundingClientRect().top < innerHeight * 0.3) cur = s.id;
+    for (const a of links) a.classList.toggle('is-active', a.getAttribute('href') === '#' + cur);
+  };
+  addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, { passive: true });
+  addEventListener('resize', update);
+  update();
+})();
+</script>
+</body>
+</html>

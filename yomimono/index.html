@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>読みもの｜異次元のボードゲーム部屋</title>
+<meta name="description" content="YouTube「やたら楽しい数学」で話した数学を、最初から最後まで書いた読みもの。ガロア理論、リーマン予想、ゲーデルの不完全性定理。序章と第1章は無料で読めます。">
+<meta property="og:title" content="読みもの｜異次元のボードゲーム部屋">
+<meta property="og:description" content="YouTube「やたら楽しい数学」で話した数学を、最初から最後まで書いた読みもの。序章と第1章は無料で読めます。">
+<meta property="og:image" content="./img/galois.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=IBM+Plex+Mono:wght@500&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* the same dark room as the game list; each book is a cover, a few lines, its contents, and two buttons */
+:root{
+  --bg:#0c0f16; --panel:rgb(22 26 36 / .86); --ink:#e8ebf2; --muted:#9aa2b3; --line:#2a3142;
+  --accent:#9fb2ff; --accent-soft:#252d4a;
+  --f-display:"Dela Gothic One","Hiragino Sans","Yu Gothic","Noto Sans JP",system-ui,sans-serif;
+  --f-body:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic","Noto Sans JP",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:border-box}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.75}
+.space{position:fixed;inset:0;z-index:-1;overflow:hidden;background:var(--bg)}
+.space img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.22}
+.space::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 82% 72% at 60% 20%,rgb(12 15 22 / .2),rgb(12 15 22 / .8) 70%,rgb(12 15 22 / .92))}
+a{color:inherit}
+.wrap{max-width:1040px;margin:0 auto;padding-inline:16px}
+.home{display:inline-flex;align-items:center;gap:6px;margin-top:18px;font-size:13.5px;font-weight:700;color:var(--muted);text-decoration:none}
+.home:hover{color:var(--ink)}
+.home svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+header.top{padding-block:30px 26px;display:grid;gap:10px}
+.eyebrow{margin:0;font-family:var(--f-mono);font-size:12.5px;letter-spacing:.12em;color:var(--muted)}
+h1{margin:0;font-family:var(--f-display);font-weight:400;font-size:clamp(32px,5.4vw,52px);line-height:1.1}
+.lead{margin:0;max-width:42em;color:var(--muted);font-size:15.5px}
+.book{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:26px;padding:28px 0;border-top:1px solid var(--line);scroll-margin-top:12px}
+.cover{display:block;align-self:start;border-radius:10px;overflow:hidden;border:1px solid var(--line);transition:border-color .15s}
+.cover:hover{border-color:var(--accent)}
+.cover img{display:block;width:100%;height:auto}
+.info{display:grid;gap:8px;align-content:start;min-width:0}
+.level{margin:0;font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;color:var(--accent)}
+.info h2{margin:0;font-size:22px;line-height:1.4;font-weight:700}
+.sub{margin:0;color:var(--ink);font-size:15px}
+.desc{margin:0;color:var(--muted);font-size:14.5px}
+details.toc{margin-top:4px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:0 14px}
+details.toc summary{cursor:pointer;padding:9px 0;font-weight:700;font-size:14px}
+details.toc ol{list-style:none;margin:0 0 10px;padding:0;font-size:13.5px}
+details.toc li{display:grid;grid-template-columns:4.4em minmax(0,1fr) auto;gap:8px;padding:4px 0;border-top:1px solid var(--line);color:var(--muted)}
+details.toc li span{font-family:var(--f-mono);font-size:12px;padding-top:1px}
+details.toc li.free{color:var(--ink)}
+details.toc li small{font-size:11.5px;color:var(--accent)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-weight:700;font-size:14.5px;text-decoration:none}
+.btn:hover{border-color:var(--ink)}
+.btn.buy{background:var(--accent);border-color:var(--accent);color:#0c0f16}
+.btn.buy:hover{filter:brightness(1.08)}
+.btn:focus-visible,.cover:focus-visible,.home:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.notes{border-top:1px solid var(--line);padding-block:22px 6px;color:var(--muted);font-size:13.5px}
+.notes p{margin:0 0 6px}
+footer{border-top:1px solid var(--line);margin-top:18px;padding-block:18px 40px;color:var(--muted);font-size:12.5px;display:flex;flex-wrap:wrap;gap:6px 18px}
+@media (max-width:720px){.book{grid-template-columns:minmax(0,1fr);gap:16px}}
+@media (prefers-reduced-motion: reduce){.cover{transition:none}}
+</style>
+</head>
+<body>
+<div class="space" aria-hidden="true"><img src="../img/hero.jpg" alt=""></div>
+<div class="wrap">
+  <a class="home" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>異次元のボードゲーム部屋</a>
+  <header class="top">
+    <p class="eyebrow">YATARA TANOSHII SUGAKU</p>
+    <h1>読みもの</h1>
+    <p class="lead">YouTube「やたら楽しい数学」で話した数学を、最初から最後まで書いた本です。どれも序章と第1章は無料で読めます。続きは1冊500円です。</p>
+  </header>
+  <main>
+  <article class="book" id="galois">
+    <a class="cover" href="./galois/"><img src="./img/galois.jpg" alt="ガロア理論と五次方程式の表紙" width="960" height="540" loading="lazy" decoding="async"></a>
+    <div class="info">
+      <p class="level">高校数学から</p>
+      <h2>ガロア理論と五次方程式</h2>
+      <p class="sub">解の公式は、なぜ5次で止まるのか</p>
+      <p class="desc">2次・3次・4次方程式には解の公式があるのに、5次にはない。その理由を、高校数学だけを前提に、途中で使う事実まで証明を省かずに最後まで示す。</p>
+      <details class="toc"><summary>目次を見る</summary><ol><li class="free"><span>序章</span>解の公式とは何か<small>試し読み</small></li><li class="free"><span>第1章</span>2次方程式を解の側から見る<small>試し読み</small></li><li class=""><span>第2章</span>3次方程式と対称性の階段</li><li class=""><span>第3章</span>置換と群</li><li class=""><span>第4章</span>共役と交換子</li><li class=""><span>第5章</span>証明の設計図</li><li class=""><span>第6章</span>① 舞台を作る</li><li class=""><span>第7章</span>② 部品A: 累乗根の補題</li><li class=""><span>第8章</span>③ 部品B: 3-サイクルの補題</li><li class=""><span>第9章</span>④ 組み立て</li><li class=""><span>第10章</span>ガロア理論の全体像</li><li class=""><span>終章</span>ガロアが示したこと</li><li class=""><span>付録A</span>対称式の基本定理の証明</li><li class=""><span>付録B</span>記号と用語のまとめ</li></ol></details>
+      <div class="actions">
+        <a class="btn" href="./galois/">試し読み（序章と第1章）</a>
+        <a class="btn buy" href="https://buy.stripe.com/7sY5kC35w6SVfYS6VS5Vu02">買う　500円</a>
+      </div>
+    </div>
+  </article>
+  <article class="book" id="riemann">
+    <a class="cover" href="./riemann/"><img src="./img/riemann.jpg" alt="リーマン予想とは何か、そして何が解かれたのかの表紙" width="960" height="540" loading="lazy" decoding="async"></a>
+    <div class="info">
+      <p class="level">中学数学から</p>
+      <h2>リーマン予想とは何か、そして何が解かれたのか</h2>
+      <p class="sub">中学数学から、2026年11月の証明の発表まで</p>
+      <p class="desc">素数の並びとゼータ関数の零点の関係を、中学校の数学から組み立てる。2026年11月に発表された証明が何を主張しているのかも、わかっている範囲で読む。</p>
+      <details class="toc"><summary>目次を見る</summary><ol><li class="free"><span>序章</span>リーマン予想が解かれた、らしい<small>試し読み</small></li><li class="free"><span>第1章</span>素数を数える<small>試し読み</small></li><li class=""><span>第2章</span>コイン投げと素数</li><li class=""><span>第3章</span>オイラーの橋</li><li class=""><span>第4章</span>複素数という舞台</li><li class=""><span>第5章</span>解析接続と鏡</li><li class=""><span>第6章</span>リーマンの8ページ</li><li class=""><span>第7章</span>零点は素数の音楽</li><li class=""><span>第8章</span>わかっていたこと</li><li class=""><span>第9章</span>なぜ100万ドルなのか</li><li class=""><span>第10章</span>有限の世界のリーマン予想</li><li class=""><span>第11章</span>今回、何が解かれたのか</li><li class=""><span>終章</span>4つの問いの答え</li><li class=""><span>付録</span>用語のまとめ</li></ol></details>
+      <div class="actions">
+        <a class="btn" href="./riemann/">試し読み（序章と第1章）</a>
+        <a class="btn buy" href="https://buy.stripe.com/bJefZg8pQa577sm3JG5Vu03">買う　500円</a>
+      </div>
+    </div>
+  </article>
+  <article class="book" id="godel">
+    <a class="cover" href="./godel/"><img src="./img/godel.jpg" alt="ゲーデルの不完全性定理の表紙" width="960" height="540" loading="lazy" decoding="async"></a>
+    <div class="info">
+      <p class="level">中学数学から</p>
+      <h2>ゲーデルの不完全性定理</h2>
+      <p class="sub">数学のルールブックは、なぜ完成しないのか</p>
+      <p class="desc">「この文は証明できない」という文を、数の言葉だけで実際に作る。中学校の数学を前提に、第一・第二不完全性定理を最後まで証明する。</p>
+      <details class="toc"><summary>目次を見る</summary><ol><li class="free"><span>序章</span>不完全性定理とは何か<small>試し読み</small></li><li class="free"><span>第1章</span>うそつき文をつくりかえる<small>試し読み</small></li><li class=""><span>第2章</span>ルールブックと証明</li><li class=""><span>第3章</span>文を数にする</li><li class=""><span>第4章</span>「この」なしで自分を指す</li><li class=""><span>第5章</span>証明の設計図</li><li class=""><span>第6章</span>① 舞台を作る</li><li class=""><span>第7章</span>② 部品A: 計算の補題</li><li class=""><span>第8章</span>③ 部品B: 対角化の補題</li><li class=""><span>第9章</span>④ 組み立て</li><li class=""><span>第10章</span>第二不完全性定理</li><li class=""><span>第11章</span>穴はふさげるか</li><li class=""><span>終章</span>ゲーデルが示したこと</li><li class=""><span>付録</span>用語と年表</li></ol></details>
+      <div class="actions">
+        <a class="btn" href="./godel/">試し読み（序章と第1章）</a>
+        <a class="btn buy" href="https://buy.stripe.com/7sY3cugWm0ux13Y5RO5Vu04">買う　500円</a>
+      </div>
+    </div>
+  </article>
+  </main>
+  <section class="notes" aria-label="買い方">
+    <p>支払いはカード、Apple Pay、Google Payです。アカウントの登録はいりません。</p>
+    <p>払い終わると、すぐにブラウザで全部読めます。ファイルとして保存もできます。</p>
+    <p>買ったあとに読むページのURLを失くしたときは、領収書のメールを添えて <a href="mailto:ki1haaidedekiteiru@gmail.com">ki1haaidedekiteiru@gmail.com</a> まで連絡してください。</p>
+  </section>
+  <footer>
+    <a href="https://yatara-math.kiichi-kitayama.workers.dev/tokushoho/">特定商取引法に基づく表記</a>
+    <a href="https://www.youtube.com/@yatara_suugaku" target="_blank" rel="noopener">YouTube「やたら楽しい数学」</a>
+    <span>© 2026 きーち</span>
+  </footer>
+</div>
+</body>
+</html>

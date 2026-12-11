@@ -72,6 +72,8 @@ h1 em{font-style:normal;white-space:nowrap;background:linear-gradient(100deg,#9f
 .group-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px;border-top:1px solid var(--line);padding-top:20px;margin-bottom:16px}
 .group-head h2{margin:0;font-family:var(--f-display);font-weight:400;font-size:clamp(22px,3.2vw,28px);line-height:1.2}
 .group-head p{margin:0;color:var(--muted);font-size:14px}
+.group-head .more-link{margin-left:auto;font-weight:700;font-size:14px;color:var(--accent);text-decoration:none}
+.group-head .more-link:hover{text-decoration:underline}
 .grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
 .grid > li{display:grid}
 .card{display:grid;grid-template-rows:auto 1fr;border-radius:18px;background:var(--panel);border:1px solid var(--line);overflow:hidden;text-decoration:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:transform .15s,box-shadow .15s,border-color .15s}
@@ -182,6 +184,7 @@ footer p{margin:0}
   </header>
 
   <main id="groups"></main>
+  <section class="group" id="g-yomimono" aria-labelledby="h-yomimono"></section>
   <section class="titles" id="titles" aria-labelledby="h-titles"></section>
 
   <footer>
@@ -359,6 +362,27 @@ const card = (g, i) => `
 // unknown group ids fall into the last section so a typo never hides a game
 const groupOf = g => GROUPS.some(x => x.id === g.group) ? g.group : GROUPS[GROUPS.length - 1].id;
 const shown = GROUPS.map(gr => ({ gr, list: GAMES.map((g, i) => [g, i]).filter(([g]) => groupOf(g) === gr.id) })).filter(x => x.list.length);
+/* ================= 読みもの（本文はショップ側。ここには試し読みへの入口だけ） ================= */
+const READS = [
+  { title: 'ガロア理論と五次方程式', url: './yomimono/galois/', img: './yomimono/img/galois.jpg',
+    desc: '2次・3次・4次方程式には解の公式があるのに、5次にはない。その理由を、高校数学だけで最後まで証明する。',
+    en: { title: 'Galois Theory and the Quintic', desc: 'Why degrees 2, 3 and 4 have a formula and degree 5 does not, proved all the way with high-school math. In Japanese.' } },
+  { title: 'リーマン予想とは何か、そして何が解かれたのか', url: './yomimono/riemann/', img: './yomimono/img/riemann.jpg',
+    desc: '素数の並びとゼータ関数の零点の関係を、中学数学から組み立てる。2026年11月に発表された証明の主張まで。',
+    en: { title: 'The Riemann Hypothesis, and What Was Solved', desc: 'How the primes are tied to the zeros of the zeta function, built up from middle-school math, up to the proof announced in November 2026. In Japanese.' } },
+  { title: 'ゲーデルの不完全性定理', url: './yomimono/godel/', img: './yomimono/img/godel.jpg',
+    desc: '「この文は証明できない」という文を、数の言葉だけで作る。中学数学から、不完全性定理を最後まで証明する。',
+    en: { title: 'Gödel’s Incompleteness Theorems', desc: 'Build “this sentence cannot be proved” out of numbers alone, and prove the theorems to the end from middle-school math. In Japanese.' } },
+];
+const readCard = r => `
+  <li><a class="card" href="${esc(r.url)}">
+    <img class="art" src="${esc(r.img)}" alt="${esc(L(T(r, 'title') + 'の表紙', T(r, 'title') + ' cover'))}" width="960" height="540" loading="lazy" decoding="async">
+    <div class="body">
+      <div class="title-row"><h3>${esc(T(r, 'title'))}</h3></div>
+      <p class="desc">${esc(T(r, 'desc'))}</p>
+      <span class="play">${L('試し読み →', 'Read a sample →')}</span>
+    </div>
+  </a></li>`;
 function render() {
   document.documentElement.lang = LANG;
   document.title = L('異次元のボードゲーム部屋', 'Board Games from Another Dimension');
@@ -379,6 +403,10 @@ function render() {
     <ul class="grid">${list.map(([g, i]) => card(g, i)).join('')}</ul>
   </section>`).join('');
   $('jump').innerHTML = `<li><a href="#titles">${esc(L('称号', 'Titles'))}</a></li>` + shown.map(({ gr, list }) => `<li><a href="#g-${esc(gr.id)}">${esc(T(gr, 'title'))} <small>${list.length}</small></a></li>`).join('');
+  $('g-yomimono').innerHTML = `
+    <div class="group-head"><h2 id="h-yomimono">${esc(L('読みもの', 'Reading room'))}</h2><p>${esc(L('動画の話を、最初から最後まで書いた本。序章と第1章は無料で読めます', 'The videos’ math written out in full, in Japanese. The first chapters are free'))}</p><a class="more-link" href="./yomimono/">${esc(L('一覧と買い方 →', 'All books →'))}</a></div>
+    <ul class="grid">${READS.map(readCard).join('')}</ul>`;
+  $('jump').innerHTML += `<li><a href="#g-yomimono">${esc(L('読みもの', 'Reading'))} <small>${READS.length}</small></a></li>`;
 }
 $('langBtn').addEventListener('click', () => {
   LANG = LANG === 'en' ? 'ja' : 'en';
