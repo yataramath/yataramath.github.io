@@ -72,8 +72,6 @@ h1 em{font-style:normal;white-space:nowrap;background:linear-gradient(100deg,#9f
 .group-head{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px;border-top:1px solid var(--line);padding-top:20px;margin-bottom:16px}
 .group-head h2{margin:0;font-family:var(--f-display);font-weight:400;font-size:clamp(22px,3.2vw,28px);line-height:1.2}
 .group-head p{margin:0;color:var(--muted);font-size:14px}
-.group-head .more-link{margin-left:auto;font-weight:700;font-size:14px;color:var(--accent);text-decoration:none}
-.group-head .more-link:hover{text-decoration:underline}
 .grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
 .grid > li{display:grid}
 .card{display:grid;grid-template-rows:auto 1fr;border-radius:18px;background:var(--panel);border:1px solid var(--line);overflow:hidden;text-decoration:none;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:transform .15s,box-shadow .15s,border-color .15s}
@@ -110,7 +108,28 @@ h1 em{font-style:normal;white-space:nowrap;background:linear-gradient(100deg,#9f
 .holders:hover{border-color:var(--gold)}
 .holders .lab{font-family:var(--f-display);font-size:15px;margin-right:4px;color:var(--gold)}
 .holders .t{font-size:12.5px;color:var(--muted);margin-right:4px}
+/* the promise: play the Strongest honestly */
+.promise{margin-top:12px;padding:12px 16px 12px 14px;border-radius:14px;background:var(--panel);border:1px solid rgb(120 190 255 / .38);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);max-width:640px}
+.promise h2{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-family:var(--f-display);font-size:16px;letter-spacing:.04em;color:#a9d4ff}
+.promise h2 svg{width:18px;height:18px;flex:none}
+.promise p{margin:0;font-size:14px;line-height:1.75}
+.promise p.sign{margin-top:4px;text-align:right;color:var(--muted);font-size:13px}
 .tcard .none{margin:0;font-size:13.5px;color:var(--muted)}
+/* 全てのゲームに敗れし者: the other end of the titles, in cold grey-blue */
+.tcard.loser{grid-column:1/-1;border-style:dashed;border-color:rgb(150 170 200 / .4)}
+.tcard.loser h3{color:#b9c6d8}
+.tcard.loser.has{border-style:solid;border-color:rgb(150 170 200 / .6)}
+.tcard.loser.has::after{border-color:rgb(150 170 200 / .18)}
+.tcard.loser.has h3{background:linear-gradient(180deg,#eef3fa 10%,#8fa3bf 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tcard.loser .who li{color:#e6edf7;border-color:rgb(150 170 200 / .55);background:linear-gradient(180deg,rgb(150 170 200 / .16),rgb(150 170 200 / .05))}
+.tcard.loser .who li::before{background:#8fa3bf}
+.tcard.loser .mine{margin:4px 0 0;font-size:13.5px}
+.tcard.loser .mine b{color:#dfe8f5}
+.lform{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.lform input{flex:1 1 160px;min-width:0;max-width:260px;padding:8px 12px;border-radius:10px;border:1px solid rgb(150 170 200 / .45);background:rgb(10 14 20 / .6);color:inherit;font:inherit;font-size:14px}
+.lform button{padding:8px 16px;border-radius:10px;border:1px solid rgb(150 170 200 / .6);background:rgb(150 170 200 / .16);color:#eef3fa;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.lform button:disabled{opacity:.5;cursor:default}
+.tcard.loser .lmsg{margin:0;font-size:12.5px;color:var(--muted)}
 .tcard .near{margin:0;font-size:12.5px;color:var(--muted)}
 .tcard .near b{color:var(--ink)}
 .masters{margin-top:14px;border-radius:14px;background:var(--panel);border:1px solid var(--line);padding:10px 16px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -181,10 +200,10 @@ footer p{margin:0}
     </a>
     <ul class="jump" id="jump"></ul>
     <a class="holders" id="holders" href="#titles" hidden></a>
+    <aside class="promise" id="promise"></aside>
   </header>
 
   <main id="groups"></main>
-  <section class="group" id="g-yomimono" aria-labelledby="h-yomimono"></section>
   <section class="titles" id="titles" aria-labelledby="h-titles"></section>
 
   <footer>
@@ -362,31 +381,20 @@ const card = (g, i) => `
 // unknown group ids fall into the last section so a typo never hides a game
 const groupOf = g => GROUPS.some(x => x.id === g.group) ? g.group : GROUPS[GROUPS.length - 1].id;
 const shown = GROUPS.map(gr => ({ gr, list: GAMES.map((g, i) => [g, i]).filter(([g]) => groupOf(g) === gr.id) })).filter(x => x.list.length);
-/* ================= 読みもの（本文はショップ側。ここには試し読みへの入口だけ） ================= */
-const READS = [
-  { title: 'ガロア理論と五次方程式', url: './yomimono/galois/', img: './yomimono/img/galois.jpg',
-    desc: '2次・3次・4次方程式には解の公式があるのに、5次にはない。その理由を、高校数学だけで最後まで証明する。',
-    en: { title: 'Galois Theory and the Quintic', desc: 'Why degrees 2, 3 and 4 have a formula and degree 5 does not, proved all the way with high-school math. In Japanese.' } },
-  { title: 'リーマン予想とは何か、そして何が解かれたのか', url: './yomimono/riemann/', img: './yomimono/img/riemann.jpg',
-    desc: '素数の並びとゼータ関数の零点の関係を、中学数学から組み立てる。2026年11月に発表された証明の主張まで。',
-    en: { title: 'The Riemann Hypothesis, and What Was Solved', desc: 'How the primes are tied to the zeros of the zeta function, built up from middle-school math, up to the proof announced in November 2026. In Japanese.' } },
-  { title: 'ゲーデルの不完全性定理', url: './yomimono/godel/', img: './yomimono/img/godel.jpg',
-    desc: '「この文は証明できない」という文を、数の言葉だけで作る。中学数学から、不完全性定理を最後まで証明する。',
-    en: { title: 'Gödel’s Incompleteness Theorems', desc: 'Build “this sentence cannot be proved” out of numbers alone, and prove the theorems to the end from middle-school math. In Japanese.' } },
-];
-const readCard = r => `
-  <li><a class="card" href="${esc(r.url)}">
-    <img class="art" src="${esc(r.img)}" alt="${esc(L(T(r, 'title') + 'の表紙', T(r, 'title') + ' cover'))}" width="960" height="540" loading="lazy" decoding="async">
-    <div class="body">
-      <div class="title-row"><h3>${esc(T(r, 'title'))}</h3></div>
-      <p class="desc">${esc(T(r, 'desc'))}</p>
-      <span class="play">${L('試し読み →', 'Read a sample →')}</span>
-    </div>
-  </a></li>`;
 function render() {
   document.documentElement.lang = LANG;
   document.title = L('異次元のボードゲーム部屋', 'Board Games from Another Dimension');
   $('title').innerHTML = L('異次元の<em>ボードゲーム部屋</em>', 'Board Games from <em>Another Dimension</em>');
+  $('promise').innerHTML = `<h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V7a2 2 0 0 1 4 0v4m0-1V5a2 2 0 0 1 4 0v5m0 0V7a2 2 0 0 1 4 0v6a7 7 0 0 1-7 7h-1a6 6 0 0 1-5.2-3L3.6 14a1.8 1.8 0 0 1 3-2L7 13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>${esc(L('お約束', 'A word from above'))}</h2>`
+    + L(['最強には、自分の頭だけで挑むのじゃぞ。',
+        '2窓でCPUどうしを戦わせて、その手をまねするのもなしじゃぞ。',
+        '見張ってはおらんから、良心に任せるのじゃ。',
+        '負けたらリロードせずにちゃんと投了ボタンを押せる人は偉いぞ。'],
+      ['Face the Strongest with your own head alone.',
+        'And no second window where the CPU plays itself while you copy its moves.',
+        'I am not watching. I leave it to your conscience.',
+        'Those who press Resign when they lose, instead of reloading, are worthy indeed.']).map(s => `<p>${esc(s)}</p>`).join('')
+    + `<p class="sign">${esc(L('（ゲーム神より）', '— the God of Games'))}</p>`;
   $('lead').textContent = L('YouTube「やたら楽しい数学」で遊んでいる、ちょっと変わった盤のゲームを集めた部屋です。どれもブラウザですぐ遊べて、部屋の名前を合わせれば離れた人ともオンラインで対戦できます。CPUの最強に勝つと、各ゲームのページの下に名前が残ります。',
     'A room full of odd little board games from the YouTube channel “Yatara Tanoshii Sugaku” (Ridiculously Fun Math). They all run right in your browser, and if you and a friend enter the same room name you can play each other online. Beat the Strongest CPU and your name goes into that game’s hall of fame.');
   $('ytText').textContent = L('YouTubeチャンネルへ', 'YouTube channel');
@@ -403,10 +411,6 @@ function render() {
     <ul class="grid">${list.map(([g, i]) => card(g, i)).join('')}</ul>
   </section>`).join('');
   $('jump').innerHTML = `<li><a href="#titles">${esc(L('称号', 'Titles'))}</a></li>` + shown.map(({ gr, list }) => `<li><a href="#g-${esc(gr.id)}">${esc(T(gr, 'title'))} <small>${list.length}</small></a></li>`).join('');
-  $('g-yomimono').innerHTML = `
-    <div class="group-head"><h2 id="h-yomimono">${esc(L('読みもの', 'Reading room'))}</h2><p>${esc(L('動画の話を、最初から最後まで書いた本。序章と第1章は無料で読めます', 'The videos’ math written out in full, in Japanese. The first chapters are free'))}</p><a class="more-link" href="./yomimono/">${esc(L('一覧と買い方 →', 'All books →'))}</a></div>
-    <ul class="grid">${READS.map(readCard).join('')}</ul>`;
-  $('jump').innerHTML += `<li><a href="#g-yomimono">${esc(L('読みもの', 'Reading'))} <small>${READS.length}</small></a></li>`;
 }
 $('langBtn').addEventListener('click', () => {
   LANG = LANG === 'en' ? 'ja' : 'en';
@@ -468,11 +472,12 @@ function renderTitles() {
   const box = $('titles'); if (!box) return;
   // the ribbon at the top: everyone who holds a title right now
   { const rb = $('holders'), won = computeTitles().filter(x => x.holders.length);
-    rb.hidden = !won.length;
+    rb.hidden = !won.length && !(losers && losers.holders.length);
     // one entry per person, with their titles (全能 already says everything)
     const per = new Map();
     for (const x of won) for (const n of x.holders) { const k = norm(n); if (!per.has(k)) per.set(k, { name: n, t: [] }); per.get(k).t.push(x.t); }
-    const list = [...per.values()].map(p => ({ name: p.name, t: p.t.some(t => t.id === 'all') ? p.t.filter(t => t.id === 'all') : p.t }))
+    if (losers) for (const h of losers.holders) { const k = norm(h.name); if (!k) continue; if (!per.has(k)) per.set(k, { name: h.name, t: [] }); per.get(k).t.push(LOSER); }
+    const list = [...per.values()].map(p => ({ name: p.name, t: p.t.some(t => t.id === 'all') ? p.t.filter(t => t.id === 'all' || t.id === 'loser') : p.t }))
       .sort((a, b) => (b.t[0].id === 'all') - (a.t[0].id === 'all') || b.t.length - a.t.length);
     rb.innerHTML = list.length ? `<span class="lab">${esc(L('称号を持つ人', 'Title holders'))}</span>` + list.map(p => `<span class="crown">${esc(p.name)}</span><span class="t">${esc(p.t.map(t => L(t.name, t.en)).join(L('・', ', ')))}</span>`).join('') : ''; }
   const loading = HALL_GAMES.some(g => halls[hallKey(g)] === null);
@@ -486,15 +491,68 @@ function renderTitles() {
       ${holders.length ? `<ul class="who">${holders.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : `<p class="none">${loading ? esc(L('読み込み中…', 'Loading…')) : esc(L('まだいません', 'Nobody yet'))}</p>`}
       ${near.length && !loading ? `<p class="near">${esc(L('あと1つ：', 'One to go: '))}${near.slice(0, 6).map(x => `<b>${esc(x.name)}</b>${esc(L(`（${gameTitle(x.miss)}）`, ` (${gameTitle(x.miss)})`))}`).join(L('、', ', '))}${near.length > 6 ? esc(L(` ほか${near.length - 6}人`, ` and ${near.length - 6} more`)) : ''}</p>` : ''}
     </li>`;
+  const keep = document.activeElement && document.activeElement.id === 'loserName' ? { v: document.activeElement.value, s: document.activeElement.selectionStart } : null;
   const masters = HALL_GAMES.map(g => { const list = halls[hallKey(g)] || []; const seen = new Map(); list.forEach(n => { const k = norm(n); if (k && !seen.has(k)) seen.set(k, n); }); return [g, [...seen.values()]]; });
   box.innerHTML = `
     <div class="group-head"><h2 id="h-titles">${esc(L('称号', 'Titles'))}</h2><p>${esc(L('最強に勝って殿堂に名前を残した人がもらえます', 'For those who beat the Strongest and signed the hall of fame'))}</p></div>
     <p class="note">${esc(L('同じ名前で勝った分が集まります（全角・半角や空白の違いは同じ名前として数えます）。新しいゲームが増えたら、そのゲームにも勝つまで称号はお休みです。', 'Wins under the same name add up (width and spaces are ignored). When a new game arrives, a title rests until its holder beats that game too.'))}${failed.length ? esc(L(` 読み込めなかった殿堂：${failed.map(g => T(g, 'title')).join('・')}`, ` Could not load: ${failed.map(g => T(g, 'title')).join(', ')}`)) : ''}</p>
-    <ul class="tgrid">${res.map(cardOf).filter(Boolean).join('')}</ul>
+    <ul class="tgrid">${res.map(cardOf).filter(Boolean).join('')}${loserCard()}</ul>
     <details class="masters"><summary>${esc(L('各ゲームのマスター（そのゲームの最強に勝った人）', 'Masters of each game (beat its Strongest)'))}</summary>
       <dl>${masters.map(([g, names]) => `<dt>${esc(L(T(g, 'title') + 'マスター', T(g, 'title') + ' Master'))}</dt><dd>${names.length ? names.map(n => `<span class="crown">${esc(n)}</span>`).join('') : esc(halls[hallKey(g)] === null ? L('読み込み中…', 'Loading…') : L('まだいません', 'Nobody yet'))}</dd>`).join('')}</dl>
     </details>`;
+  if (keep) { const el = $('loserName'); if (el) { el.value = keep.v; el.focus(); try { el.setSelectionRange(keep.s, keep.s); } catch (e) {} } }
 }
+/* ---- 全てのゲームに敗れし者 ----
+   記録係が棋譜を確かめている全部のゲームの最強に、1回ずつ負けた人（投了も負け、リロードで逃げた対局は数えない）。
+   負けた記録には名前がないので、この端末で全部負けたら、ここで名前を残せる（残さなければ「名を残さぬ者」として数える）。 */
+const LOSER = { id: 'loser', name: '全てのゲームに敗れし者', en: 'Defeated by Every Game' };
+const DEVICE = (() => { try { const d = JSON.parse(localStorage.getItem('yatara:device') || 'null'); return typeof d === 'string' && /^[a-z0-9]{8,32}$/.test(d) ? d : null; } catch (e) { return null; } })();
+let losers = null;   // the keeper's answer; false if it could not be read
+const brokenMedal = '<svg class="medal" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="none" stroke="#8fa3bf" stroke-width="1"/><path d="M12 6.6l1.5 3.6 3.9.3-3 2.5.9 3.8L12 14.8l-3.3 2 .9-3.8-3-2.5 3.9-.3z" fill="none" stroke="#8fa3bf" stroke-width="1"/><path d="M13.4 2.2l-2.2 5.4 2.6 2.4-2.4 4.2 1.2 7.6" fill="none" stroke="#0f141b" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+function loserCard() {
+  const n = losers ? losers.games.length : 0;
+  const names = []; if (losers) { const seen = new Set(); for (const h of losers.holders) { const k = norm(h.name); if (k && !seen.has(k)) { seen.add(k); names.push(h.name); } } }
+  const unnamed = losers ? losers.unnamed : 0, has = names.length + unnamed > 0;
+  let body;
+  if (losers === null) body = `<p class="none">${esc(L('読み込み中…', 'Loading…'))}</p>`;
+  else if (losers === false) body = `<p class="none">${esc(L('読み込めませんでした', 'Could not load'))}</p>`;
+  else {
+    body = names.length ? `<ul class="who">${names.map(nm => `<li>${esc(nm)}</li>`).join('')}</ul>` : '';
+    if (unnamed) body += `<p class="none">${esc(L(`名を残さぬ者 ${unnamed}人`, `${unnamed} who left no name`))}</p>`;
+    if (!has) body += `<p class="none">${esc(L('まだいません', 'Nobody yet'))}</p>`;
+    const me = losers.me;
+    if (me && me.qualifies) {
+      body += `<p class="mine">${me.name ? esc(L('そなたも敗れし者じゃ。名は ', 'You too are one of them, as ')) + `<b>${esc(me.name)}</b>` + esc(L('。', '.')) : esc(L('そなたも全てのゲームに敗れし者じゃ。名を残すか？', 'You too have been defeated by every game. Leave your name?'))}</p>`
+        + `<form class="lform" id="loserForm"><input id="loserName" maxlength="16" autocomplete="nickname" placeholder="${esc(L('名前', 'Name'))}" value="${esc(me.name || '')}"><button type="submit">${esc(me.name ? L('名を変える', 'Change') : L('名を残す', 'Leave my name'))}</button></form><p class="lmsg" id="loserMsg"></p>`;
+    } else if (me && me.lost.length) {
+      const miss = losers.games.filter(g => !me.lost.includes(g));
+      body += `<p class="near">${esc(L(`そなたは${n}個のうち${me.lost.length}個で負けておる。`, `You have lost in ${me.lost.length} of ${n}.`))}${miss.length <= 3 ? esc(L(`あと：${miss.map(gameTitle).join('・')}`, ` Still to lose: ${miss.map(gameTitle).join(', ')}`)) : ''}</p>`;
+    }
+  }
+  return `<li class="tcard loser${has ? ' has' : ''}"><h3>${brokenMedal}${esc(L(LOSER.name, LOSER.en))}</h3>
+    <p class="cond">${esc(L(`殿堂のある全部のゲーム（${n || '…'}個・立体リバーシはのぞく）の最強に、1回ずつ負ける。投了も負けに数える。リロードで逃げた対局は数えない。`, `Lose to the Strongest at least once in every game with a hall of fame (${n || '…'}, not counting 3D Reversi). Resigning counts as losing; games escaped by reloading do not count.`))}</p>
+    ${body}</li>`;
+}
+function loadLosers() {
+  if (!RECORD_URL) { losers = false; return; }
+  fetch(RECORD_URL + (RECORD_URL.includes('?') ? '&' : '?') + 'type=losers' + (DEVICE ? '&device=' + DEVICE : '') + '&t=' + Date.now())
+    .then(r => r.json()).then(j => { losers = j && j.ok && Array.isArray(j.games) ? j : false; renderTitles(); })
+    .catch(() => { losers = false; renderTitles(); });
+}
+$('titles').addEventListener('submit', async (e) => {
+  if (e.target.id !== 'loserForm') return;
+  e.preventDefault();
+  const name = $('loserName').value.trim(), btn = e.target.querySelector('button'), msg = $('loserMsg');
+  if (!name) { msg.textContent = L('名前を入れてください', 'Please enter a name'); return; }
+  btn.disabled = true; msg.textContent = L('送っています…', 'Sending…');
+  try {
+    const res = await fetch(RECORD_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'loser_name', device: DEVICE, name }) });
+    const j = await res.json();
+    if (j && j.ok && Array.isArray(j.games)) { losers = j; try { localStorage.setItem('yatara:lastName', JSON.stringify(name)); } catch (er) {} renderTitles(); }
+    else { btn.disabled = false; msg.textContent = (j && j.error) || L('送れませんでした', 'Could not send'); }
+  } catch (er) { btn.disabled = false; msg.textContent = L('送れませんでした。もう一度押してください', 'Could not send. Please try again'); }
+});
+loadLosers();
 // how many people have beaten 最強 (games that use the shared record keeper)
 if (RECORD_URL) GAMES.forEach((g, i) => {
   if (!g.record) return;
